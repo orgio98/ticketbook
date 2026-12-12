@@ -373,7 +373,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 m';
+const APP_VERSION = '2026-12-12 n';
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 /* ───────── 기본 도구 ───────── */
@@ -953,11 +953,12 @@ function parseTicket(raw, hints) {
   if (!dd) for (const l of dateLines) { dd = pd(l); if (dd) break; }
   if (dd && dparts(dd.d) && dparts(dd.d).mo <= 12) out.date = dd.d;
   const pt = s => {
-    let m = s.match(/(오전|오후|AM|PM)?\s*([01]?\d|2[0-3])\s*:\s*([0-5]\d)/i);
+    let m = s.match(/(오전|오후|저녁|낮|AM|PM)?\s*([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*(AM|PM)?/i);
+    if (m && m[4]) m = [m[0], m[4], m[2], m[3]];
     if (!m) m = s.match(/(오전|오후)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분)?/);
     if (!m) return null;
     let H = +m[2]; const M = +(m[3] || 0); const ap = (m[1] || '').toUpperCase();
-    if ((ap === '오후' || ap === 'PM') && H < 12) H += 12; if ((ap === '오전' || ap === 'AM') && H === 12) H = 0;
+    if ((ap === '오후' || ap === '저녁' || ap === 'PM') && H < 12) H += 12; if ((ap === '오전' || ap === 'AM') && H === 12) H = 0;
     return H <= 23 && M <= 59 ? `${pad(H)}:${pad(M)}` : null;
   };
   let tm = dd && pt(dd.rest);
@@ -988,7 +989,7 @@ function parseTicket(raw, hints) {
   }
   // 흩어져 읽힌 좌석 조각(등급·층·블록·열·번)을 모아 다시 조립
   {
-    const seatLike = l => /\d{1,3}\s*(?:번|열)|열\s+\d{1,3}\s*$|\d{1,2}\s*층|블록|블럭|구역|(?:^|\s)(?:VIP|OP|SR|R|S|A|B|C)석/.test(l);
+    const seatLike = l => /^[A-Z][<>|!.,;:'"]?[a-z]?$/.test(l) || /\d{1,3}\s*(?:번|열)|열\s+\d{1,3}\s*$|\d{1,2}\s*층|블록|블럭|구역|(?:^|\s)(?:VIP|OP|SR|R|S|A|B|C)석/.test(l);
     const seatLines = lines.filter(l => seatLike(l) && !/예\s*매|번호|발권|문의|입\s*장|gate|\d{4,}/i.test(l)).map(l => cleanSeat(l) || l);
     const vote = (re, f) => { const c = {}; for (const l of seatLines) for (const m of l.matchAll(re)) { const v = f(m); if (v) c[v] = (c[v] || 0) + 1; } return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };
     const comp = {
@@ -1043,7 +1044,7 @@ function parseTicket(raw, hints) {
     cand.sort((a, b) => sc(b) - sc(a) || a.i - b.i);
     if (cand.length) title = cand[0].t;
   }
-  if (!title) title = lines.find(okTitle) || '';
+  if (!title) { const cands = lines.filter(okTitle); title = (cands.length > 1 && ENSEMBLE.test(cands[0]) && cands[0].replace(/\s/g, '').length <= 12 ? cands[1] : cands[0]) || ''; }
   if (title) {
     // 앞 글자가 잘려 읽힌 경우, 다른 줄에서 같은 시작부를 찾아 보충 (울시립… → 서울시립…)
     const st = strip(title), head = st.slice(0, 5);
@@ -1307,6 +1308,38 @@ function parseProgram(story) {
   return out.slice(0, 12).map(({ _m, ...x }) => x);
 }
 
+/* ───────── 포스터 사진에서 출연진·프로그램 뽑기 ───────── */
+const INSTR = ['피아노|바이올린|비올라|첼로|더블베이스|콘트라베이스|하프|플루트|오보에|클라리넷|바순|호른|트럼펫|트롬본|튜바|타악기|오르간|하프시코드|소프라노|메조소프라노|메조 소프라노|알토|카운터테너|테너|바리톤|베이스|Piano|Violin|Viola|Cello|Harp|Guitar|Flute|Oboe|Clarinet|Bassoon|Horn|Trumpet|Organ|Soprano|Mezzo-soprano|Tenor|Baritone|Bass'].join('').split('|').sort((a, b) => b.length - a.length).join('|');
+function parsePosterExtras(raw) {
+  const lines = fixOCR(raw).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out = { conductor: '', soloists: [], orchestra: '', pieces: [], people: [] };
+  const NAME = '[가-힣]{2,4}(?:\\s[가-힣]{1,4})?|[A-Z][A-Za-z.\\-]+(?:\\s[A-Z][A-Za-z.\\-]+){0,2}';
+  const comp = new RegExp(`^((?:[A-Z]\\.\\s?){1,3}(?:(?:v\\.|van|von)\\s)?[A-Z][A-Za-zÀ-ÿ\\-]+|${LCOMP.join('|')}|${KCOMP.join('|')})\\s*[\\-–:|/,]?\\s*(.{2,})$`);
+  const compLine = l => comp.test(l);
+  for (const l of lines) {
+    let m;
+    if (!out.conductor && (m = l.match(/(?:^|\s)(?:지휘|Conductor)\s*[:|·]?\s*([가-힣A-Za-z.\- ]{2,20})$/i) || l.match(new RegExp(`^(${NAME})\\s*(?:지휘|,?\\s*conductor)$`, 'i')))) out.conductor = m[1].trim();
+    const lead = l.match(new RegExp(`^(?:협연\\s*)?(${INSTR})\\s*[:|·]?\\s*((?:[가-힣]{2,4}|[A-Z][A-Za-z.\\-]+)(?:[\\s,·]+(?:[가-힣]{2,4}|[A-Z][A-Za-z.\\-]+))*)$`));
+    if (lead && !compLine(l)) { for (const nm of lead[2].split(/\s*[,·]\s*|\s(?=[가-힣]{2,4}(?:\s|$))/).map(x => x.trim()).filter(Boolean)) { const v = `${nm} (${lead[1]})`; if (!out.soloists.includes(v)) out.soloists.push(v); } }
+    else if (l.length <= 40 && !compLine(l)) for (const mm of l.matchAll(new RegExp(`(?:협연\\s*[:|·]?\\s*)?(?:(${NAME})\\s*\\(?(${INSTR})(?=\\s|$|\\)|,|·)\\)?|(${INSTR})\\s*[:|·]?\\s*(${NAME})(?=\\s|$|,|·|\\())`, 'g'))) {
+      const name = (mm[1] || mm[4] || '').trim(), ins = (mm[2] || mm[3] || '').trim();
+      if (!name || new RegExp(`^(${INSTR})$`).test(name) || /^메조$|^카운터$/.test(name) || /협연|지휘|출연|연주|독주회|리사이틀|공연/.test(name)) continue;
+      const v = `${name} (${ins})`; if (!out.soloists.includes(v)) out.soloists.push(v);
+    }
+    if (!out.orchestra && (m = l.match(/[가-힣A-Za-z]*(?:교향악단|필하모닉|오케스트라|시향|심포니|체임버|앙상블|합창단|콰르텟|Orchestra|Philharmonic|Symphony)[가-힣A-Za-z]*/)) && m[0].length >= 4) out.orchestra = m[0];
+    if ((m = l.match(/^(?:출연|캐스트|캐스팅|Cast)\s*[:|·]?\s*(.+)$/i))) out.people.push(...m[1].split(/[,，、·\s]+/).filter(x => /^[가-힣]{2,4}$/.test(x)));
+  }
+  for (const l of lines) {
+    const m = l.match(comp); if (!m || !/[가-힣A-Za-z]{2}/.test(m[2])) continue;
+    const prev = out.pieces[out.pieces.length - 1];
+    if (prev && !prev._m && (KR2EN[prev.composer] === m[1] || KR2EN[m[1]] === prev.composer)) { prev._m = true; if (/[가-힣]/.test(m[1])) { prev.title = `${m[2]} (${prev.title})`; prev.composer = m[1]; } else prev.title += ` (${m[2]})`; continue; }
+    out.pieces.push({ composer: m[1], title: m[2].slice(0, 120), notes: '' });
+  }
+  if (!out.pieces.length) out.pieces = parseProgram('[PROGRAM] ' + lines.join(' '));
+  out.pieces = out.pieces.slice(0, 12).map(({ _m, ...x }) => x);
+  return out;
+}
+
 /* ───────── 포스터 자동으로 붙이기 ───────── */
 function posterPick(t, list) {
   // 관람일이 공연 기간 안에 있고, 제목이나 공연장이 맞는 후보 중 하나로 좁혀질 때만 자동으로 고른다
@@ -1427,6 +1460,21 @@ function openEditor(src, genreHint) {
     try { const r = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)'; runParse(r.text, '티켓 사진', r); drawOcrLines(r); if (F.title.value || F.venue.value) kopisFind(); }
     catch { autoSt.textContent = '글자 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인하거나, 사진 앱에서 글자를 길게 눌러 복사한 뒤 붙여 넣어 주세요.'; }
   }
+  const posterIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': '포스터 사진 고르기' });
+  posterIn.addEventListener('change', async () => {
+    const f = posterIn.files && posterIn.files[0]; posterIn.value = ''; if (!f) return;
+    autoSt.textContent = '포스터 사진을 준비하는 중…';
+    try {
+      const big = await shrink(f, 2600, 0.92);
+      await addImages('poster', [f]);
+      const last = d.media.poster[d.media.poster.length - 1]; if (last) d.cover = last.id; SLOTS.forEach(sl => drawSlot(sl[0]));
+      scanPhoto.textContent = ''; scanPhoto.hidden = false;
+      scanPhoto.append(h('img', { src: URL.createObjectURL(big.blob), alt: '고른 포스터 사진' }), h('p', null, '이 사진을 앨범 표지로 넣었어요. 글자 인식이 부족하면 사진의 글자를 복사해 "복사한 글 붙여넣기"를 눌러 주세요.'));
+      const r = await ocr(big.blob, m => { autoSt.textContent = m.replace('티켓', '포스터'); });
+      rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)';
+      runParse(r.text, '포스터 사진', r, { poster: true }); drawOcrLines(r); if (F.title.value || F.venue.value) kopisFind();
+    } catch { autoSt.textContent = '포스터 사진을 읽지 못했어요. 사진의 글자를 복사해 "복사한 글 붙여넣기"를 눌러 주세요.'; }
+  });
   const photoIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': '티켓 사진 고르기' });
   photoIn.addEventListener('change', async () => {
     const f = photoIn.files && photoIn.files[0]; photoIn.value = ''; if (!f) return;
@@ -1439,8 +1487,13 @@ function openEditor(src, genreHint) {
       await ocrFromBlob(big.blob);
     } catch { autoSt.textContent = '이 사진을 열 수 없어요. 다른 형식(JPG, PNG)으로 다시 시도해 주세요.'; }
   });
-  function runParse(text, from, hints) {
+  function runParse(text, from, hints, opts) {
     const p = parseTicket(text, hints), done = []; lastParsed = p;
+    if (opts && opts.poster) {
+      delete p.seat; delete p.price; delete p.vendor;
+      // 공연 기간(…~…)이 적힌 포스터는 관람일을 알 수 없으니 날짜·시간을 비워 둠
+      if (/20\d{2}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}[^\n]{0,12}?\s*[~\-–]\s*(?:20\d{2}|\d{1,2})/.test(fixOCR(text))) { delete p.date; delete p.time; }
+    }
     const names = { title: G[d.genre].title, date: '날짜', time: '시간', venue: G[d.genre].venue, seat: G[d.genre].seat, price: '가격', vendor: '예매처' };
     if (p.genre && !genreTouched) { d.genre = p.genre; drawG(); applyGenre(); done.push('카테고리'); }
     for (const k of ['title', 'date', 'time', 'venue', 'seat', 'price', 'vendor']) {
@@ -1449,6 +1502,15 @@ function openEditor(src, genreHint) {
       if (!empty && !el.parentNode.classList.contains('auto')) continue;
       el.value = String(p[k]); el.parentNode.classList.add('auto'); done.push(names[k]);
     }
+    const ex = parsePosterExtras(text);
+    if (d.genre === 'classical') {
+      const put = (key, val, label) => { if (val && !cIn[key].value) { cIn[key].value = val; cIn[key].parentNode.classList.add('auto'); done.push(label); } };
+      put('conductor', ex.conductor, '지휘자'); put('soloist', ex.soloists.join(', '), '협연자'); put('orchestra', ex.orchestra, '오케스트라');
+      const tk = strip(F.title.value || p.title || ''), seenP = new Set();
+      ex.pieces = ex.pieces.filter(pc => { const k = strip(pc.composer + pc.title); if (seenP.has(k) || (tk && (tk.includes(k) || tk.includes(strip(pc.title))))) return false; seenP.add(k); return true; });
+      if (ex.pieces.length && !piecesEd.get().length) { ex.pieces.forEach(pc => piecesEd.add(pc)); done.push(`프로그램 ${ex.pieces.length}곡`); }
+    }
+    if (ex.people.length && (d.genre === 'musical' || d.genre === 'play')) { people = [...new Set(people.concat(ex.people))]; drawChips(); done.push('출연진 후보'); }
     autoSt.textContent = done.length ? `${from}에서 ${done.join(', ')}을(를) 채웠어요. 금색 칸을 확인해 주세요.` : `${from}에서 채울 정보를 찾지 못했어요. 아래 칸에 직접 적어 주세요.`;
   }
   const kopisSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
@@ -1592,6 +1654,7 @@ function openEditor(src, genreHint) {
       h('button', { type: 'button', class: 'btn solid', onclick: pasteClip }, '복사한 글 붙여넣기'),
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
       h('label', { class: 'btn ghost' }, '티켓 사진으로 채우기', photoIn),
+      h('label', { class: 'btn ghost' }, '포스터 사진으로 채우기', posterIn),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; scanHelp.hidden = true; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
     scanHelp,
     kopisSt, kopisList,
@@ -1838,6 +1901,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
 window.addEventListener('online', () => scheduleSync(300));
 window.TB_parse = parseTicket;
+window.TB_poster = parsePosterExtras;
+window.TB_posterMode = true;
 window.TB_scan = async (blob, onProg, max) => { const big = await shrink(blob, max || 2000, 0.9); const r = await ocr(big.blob, onProg || (() => {})); return { text: fixOCR(r.text), parsed: parseTicket(r.text, r) }; };
 
 render();
