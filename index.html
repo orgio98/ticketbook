@@ -335,6 +335,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .auto-card textarea{margin-top:12px;min-height:130px}
 .auto-st{margin:10px 0 0;font-size:13.5px;color:var(--bronze);min-height:1.2em}
 .auto-card details{margin-top:8px;font-size:13px;color:var(--mute)}
+.ocr-lines{margin-top:12px}
+.ocr-lines p{margin:0 0 6px;font-size:13px;color:var(--ink2)}
+.ocr-lines .kchips button{max-width:100%;text-align:left;white-space:normal}
+.fld.target input{border-color:var(--ink);box-shadow:0 0 0 2px rgba(36,33,31,.12)}
 .auto-card pre{white-space:pre-wrap;font:12.5px/1.5 var(--sans);max-height:200px;overflow:auto;background:var(--paper);padding:10px}
 .kres{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .kres-i{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border:1px solid var(--rule);background:var(--paper);border-radius:8px;text-align:left}
@@ -363,7 +367,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 c';
+const APP_VERSION = '2026-12-12 f';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -839,7 +843,7 @@ function lightbox(refs, i) {
 }
 
 /* ───────── 자동 인식 ───────── */
-const VENUES = ['예술의전당 콘서트홀', '예술의전당 오페라극장', '예술의전당 IBK챔버홀', '예술의전당 IBK기업은행챔버홀', '예술의전당 리사이틀홀', '예술의전당 CJ토월극장', '예술의전당 자유소극장', '예술의전당 한가람미술관', '예술의전당 한가람디자인미술관', '롯데콘서트홀', '세종문화회관 대극장', '세종문화회관 체임버홀', '세종문화회관 M씨어터', '세종문화회관 S씨어터', '블루스퀘어 신한카드홀', '블루스퀘어 마스터카드홀', '샤롯데씨어터', '충무아트센터 대극장', '충무아트센터 중극장 블랙', '디큐브 링크아트센터', 'LG아트센터 서울', '코엑스 신한카드 아티움', '국립극장 해오름극장', '국립극장 달오름극장', '국립정동극장', '명동예술극장', '아르코예술극장', '대학로예술극장', '두산아트센터', '홍익대 대학로 아트센터', '드림아트센터', '광림아트센터', '유니버설아트센터', '국립현대미술관 서울', '국립현대미술관 과천', '국립중앙박물관', '리움미술관', '서울시립미술관', '대림미술관', '그라운드시소', '마이아트뮤지엄', '부천아트센터', '통영국제음악당', '아트센터인천', '고양아람누리', '성남아트센터', '부산문화회관', '대구콘서트하우스', '롯데월드타워', '예술의전당', '세종문화회관', '블루스퀘어', '국립극장'];
+const VENUES = ['예술의전당 콘서트홀', '예술의전당 오페라극장', '예술의전당 IBK챔버홀', '예술의전당 IBK기업은행챔버홀', '예술의전당 리사이틀홀', '예술의전당 CJ토월극장', '예술의전당 자유소극장', '예술의전당 한가람미술관', '예술의전당 한가람디자인미술관', '롯데콘서트홀', '세종문화회관 대극장', '세종문화회관 체임버홀', '세종문화회관 M씨어터', '세종문화회관 S씨어터', '블루스퀘어 신한카드홀', '블루스퀘어 마스터카드홀', '샤롯데씨어터', '충무아트센터 대극장', '충무아트센터 중극장 블랙', '디큐브 링크아트센터', 'LG아트센터 서울', '코엑스 신한카드 아티움', '국립극장 해오름극장', '국립극장 달오름극장', '국립정동극장', '명동예술극장', '아르코예술극장', '대학로예술극장', '두산아트센터', '홍익대 대학로 아트센터', '드림아트센터', '광림아트센터', '유니버설아트센터', '국립현대미술관 서울', '국립현대미술관 과천', '국립중앙박물관', '리움미술관', '서울시립미술관', '대림미술관', '그라운드시소', '마이아트뮤지엄', '부천아트센터', '통영국제음악당', '아트센터인천', '고양아람누리 아람음악당', '고양아람누리 아람극장', '고양아람누리 새라새극장', '고양아람누리', '성남아트센터', '부산문화회관', '대구콘서트하우스', '롯데월드타워', '예술의전당', '세종문화회관', '블루스퀘어', '국립극장'];
 const VENDOR_RX = [[/NOL|인터파크|interpark/i, 'NOL 티켓(인터파크)'], [/예스\s*24|yes\s*24/i, '예스24'], [/티켓\s*링크|ticketlink/i, '티켓링크'], [/멜론\s*티켓|melon/i, '멜론티켓'], [/네이버\s*예약|naver/i, '네이버 예약'], [/세종문화티켓/, '세종문화티켓'], [/sac\s*(?:ticket|pass)|싹패스|예술의전당\s*(?:홈페이지|예매)/i, '예술의전당']];
 const strip = s => s.replace(/\s/g, '');
 // OCR이 자주 틀리는 글자를 문맥에 맞게 바로잡기
@@ -852,9 +856,10 @@ function fixOCR(raw) {
     const digits = (m.match(/\d/g) || []).length, letters = (m.match(/[OoIl|]/g) || []).length;
     return digits >= 2 && digits >= letters * 2 ? m.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1') : m;
   });
-  t = t.replace(/(\d{1,3}(?:,\d{3})+)[82](?![\d,])/g, '$1원');               // 40,0008 → 40,000원
+  t = t.replace(/(\d{1,3}(?:,\d{3})+)[82](?![\d,])/g, '$1원');
+  t = t.replace(/(\d{1,3}(?:,\d{3})+)\s?[운윈월읜왼웬]/g, '$1원');               // 40,0008 → 40,000원
   t = t.replace(/(\d{1,2})\s?[승증충](?=\s|$|[A-Z\d])/gm, '$1층');            // 1승 → 1층
-  t = t.replace(/(^|\s)8(?=\s?(?:블록|구역))/gm, '$1B');                      // 8블록 → B블록
+  t = t.replace(/(^|\s)8(?=\s?(?:블록|블럭|구역))/gm, '$1B');                      // 8블록 → B블록
   t = t.replace(/\b(VIP|OP|SR|R|S|A|B|C)\s?(?:AM|M|ㅁ|4|억|섹|식|삭|쎡|A)(?=\s|$|\d|[,·ㆍ])/g, '$1석');
   t = t.replace(/(^|[\s:])([580])석/gm, (m, p1, d) => p1 + { 5: 'S', 8: 'B', 0: 'O' }[d] + '석');
   t = t.replace(/\b([A-Z])\s석/g, '$1석');
@@ -865,25 +870,32 @@ function fixOCR(raw) {
 }
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = (...words) => new RegExp('(' + words.map(w => w.split(' ').map(part => part.split('').map(esc).join('\\s*')).join('\\s*')).join('|') + ')');
-const TITLE_SKIP = /(20\d{2}\s*[.\-\/년])|\d+\s*원|좌\s*석|예\s*매|티켓|ticket|www\.|http|@|번호|일시|장소|매수|취소|결제|수수료|고객|안내|입\s*장|확인|바코드|QR|\d+\s*열\s*\d+\s*번|\d+\s*층|관람완료|관람예정|사용완료|예매완료|관람가|공유|POSTER|모바일|상세|유의사항|NOL|YES\s*24|interpark|티켓링크|멜론|주최|주관|제작|후원|문의|^\d{1,2}:\d{2}|^[^가-힣A-Za-z0-9]+$/i;
-const looksClean = l => { const ok = (l.match(/[가-힣A-Za-z0-9\s〈〉<>「」『』\[\]()'":·.,!?&+\-]/g) || []).length; return ok / l.length >= 0.85 && /[가-힣]{2}|[A-Za-z]{3}/.test(l); };
+const TITLE_SKIP = /(20\d{2}\s*[.\-\/년])|\d+\s*원|좌\s*석|예\s*매|티켓|ticket|www\.|http|@|번호|일시|장소|매수|취소|결제|수수료|고객|안내|입\s*장|확인|바코드|QR|\d+\s*열\s*\d+\s*번|\d+\s*층|관람완료|관람예정|사용완료|예매완료|관람가|공유|POSTER|모바일|상세|유의사항|NOL|YES\s*24|interpark|티켓링크|멜론|주최|주관|제작|후원|문의|\((?:주|재|사)\)|\d\s*인\s*\d?\s*매|불가|가능|미취학|연령|이상\s*\(|^\d{1,2}:\d{2}|^[^가-힣A-Za-z0-9]+$/i;
+const looksClean = l => { const ok = (l.match(/[가-힣A-Za-z0-9\s〈〉<>「」『』\[\]()'":·.,!?&+\-]/g) || []).length; return ok / l.length >= 0.85 && (/[가-힣]{2}/.test(l) || /[A-Za-z]{2,}\s+[A-Za-z]{2,}|[A-Za-z]{6,}/.test(l)); };
+const hg = t => (t.match(/[가-힣]/g) || []).length;
 const GENRE_WORD = /^(뮤지컬|연극|오페라|발레|무용|전시|콘서트)?\s*$/;
 function cleanTitle(t) {
   t = t.replace(/[<«]/g, '〈').replace(/[>»]/g, '〉').replace(/\s+/g, ' ').trim();
-  const m = t.match(/^(.*?)\s*[〈「『\[]([^〉」』\]]+)[〉」』\]]?\s*$/);
-  if (m) return GENRE_WORD.test(m[1]) ? m[2].trim() : `${m[1].trim()} 〈${m[2].trim()}〉`;
+  const m = t.match(/^(.*?)\s*[〈「『\[]([^〉」』\]]+)[〉」』\]]?/);
+  if (m) {
+    const pre = m[1].replace(/^[^가-힣A-Za-z0-9]+|(?:^|\s)[A-Za-z]{1,2}(?=\s)/g, ' ').trim();
+    return GENRE_WORD.test(pre) || /(?:^|\s)(뮤지컬|연극|오페라)$/.test(pre) || hg(pre) < 2 ? m[2].trim() : `${pre} 〈${m[2].trim()}〉`;
+  }
   return t.replace(/^\s*(뮤지컬|연극|전시)\s+/, '').trim();
 }
 function cleanSeat(seat) {
   if (!seat) return '';
   let s = seat.replace(/^[\s:：|\-]+/, '').replace(/\s+/g, ' ').trim();
   const end = s.match(/^(.*?\d{1,3}\s*(?:번|H|번호)?)(?=\s|$)(?!.*\d\s*(?:번|H)\b)/);
+  s = s.replace(/(\d{1,3}\s*열|[A-Z]열)\s+(\d{1,3})(?=\s*$)/, '$1 $2번');
   s = s.replace(/(\d{1,3})\s*번.*$/, '$1번');
+  s = s.replace(/(^|\s)(블록|블럭|구역)(?=\s|$)/g, ' ').trim();
+  s = s.replace(/(^|\s)[(\[{]\s?(블록|블럭|구역)/g, '$1C$2');
   const hasRow = /\d{1,3}\s*열|[A-Z]열/.test(s);
   const parts = s.split(' ').map((tk, i, arr) => {
-    if (/석|층|열|번|구역|블록|회차/.test(tk)) return tk;
+    if (/석|층|열|번|구역|블록|블럭|회차/.test(tk)) return tk;
     if (/^\d{1,3}[H]$/.test(tk) && i === arr.length - 1) return tk.slice(0, -1) + '번';
-    if (/^[A-Z]([^\s\d가-힣]{1,2})?$/.test(tk) && i > 0 && i < arr.length - 1) return tk[0] + (hasRow ? '블록' : '열');
+    if (/^[A-Z]([^\s\d가-힣]{1,2})?$/.test(tk) && i > 0 && i < arr.length - 1) return tk[0] + (hasRow ? (/블럭/.test(seat) ? '블럭' : '블록') : '열');
     return tk;
   });
   s = parts.join(' ').replace(/\s*[^\s가-힣A-Za-z0-9·]+$/, '').trim();
@@ -945,26 +957,27 @@ function parseTicket(raw, hints) {
   // 좌석·회차
   let seat = cleanSeat(lab(L('좌석 정보', '좌석 번호', '좌석')));
   if (seat && (/(20\d{2}[.\-\/년])/.test(seat) || !/\d/.test(seat))) seat = '';
-  const seatScore = l => (/\d{1,2}\s*층/.test(l) ? 1 : 0) + (/(구역|블록)/.test(l) ? 1 : 0) + (/\d{1,3}\s*열|[A-Z]\s*열/.test(l) ? 1 : 0) + (/\d{1,3}\s*번/.test(l) ? 1 : 0);
+  const seatScore = l => (/\d{1,2}\s*층/.test(l) ? 1 : 0) + (/(구역|블록|블럭)/.test(l) ? 1 : 0) + (/\d{1,3}\s*열|[A-Z]\s*열/.test(l) ? 1 : 0) + (/\d{1,3}\s*번/.test(l) ? 1 : 0);
   if (!seat || seatScore(seat) < 2) {
     const best = lines.filter(l => /\d{1,3}\s*번|\d{1,3}H\b/.test(l) && !/예\s*매|번호|매수|발권|문의|\d{3,}-\d{3,}/.test(l))
-      .map(l => { const m = l.match(/([A-Z가-힣]{1,4}석|\d{1,2}\s*층|[A-Z가-힣0-9]{1,3}\s*(?:구역|블록)|[A-Z가-힣]?\d{0,3}\s*열)/); return m ? cleanSeat(l.slice(m.index)) : ''; })
+      .map(l => { const m = l.match(/([A-Z가-힣]{1,4}석|\d{1,2}\s*층|[A-Z가-힣0-9]{1,3}\s*(?:구역|블록|블럭)|[A-Z가-힣]?\d{0,3}\s*열)/); return m ? cleanSeat(l.slice(m.index)) : ''; })
       .filter(Boolean).sort((a, b) => seatScore(b) - seatScore(a))[0];
     if (best && seatScore(best) > seatScore(seat || '')) seat = best;
   }
   // 흩어져 읽힌 좌석 조각(등급·층·블록·열·번)을 모아 다시 조립
   {
-    const seatLines = lines.filter(l => !/예\s*매|번호|발권|문의|입\s*장|gate|\d{4,}/i.test(l)).map(l => cleanSeat(l) || l);
+    const seatLike = l => /\d{1,3}\s*(?:번|열)|열\s+\d{1,3}\s*$|\d{1,2}\s*층|블록|블럭|구역|(?:^|\s)(?:VIP|OP|SR|R|S|A|B|C)석/.test(l);
+    const seatLines = lines.filter(l => seatLike(l) && !/예\s*매|번호|발권|문의|입\s*장|gate|\d{4,}/i.test(l)).map(l => cleanSeat(l) || l);
     const vote = (re, f) => { const c = {}; for (const l of seatLines) for (const m of l.matchAll(re)) { const v = f(m); if (v) c[v] = (c[v] || 0) + 1; } return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };
     const comp = {
       grade: vote(/(?:^|\s)(VIP|OP|SR|R|S|A|B|C)석(?=\s|$|\d)/gm, m => m[1] + '석'),
       floor: vote(/(?:^|\s)(\d{1,2})\s*층(?=\s|$|[A-Z])/gm, m => m[1] + '층'),
-      block: vote(/(?:^|\s)([A-Z0-9]{1,2})\s*(블록|구역)/gm, m => m[1] + m[2]),
+      block: vote(/(?:^|\s)([A-Z0-9]{1,2})\s*(블록|블럭|구역)/gm, m => m[1] + m[2]),
       row: vote(/(?:^|\s)(\d{1,3}|[A-Z]{1,2})\s*열(?=\s|$|\d)/gm, m => m[1] + '열') || vote(/^([A-Z])[<>|!.,;:'"]?[a-z]?$/gm, m => m[1] + '열'),
-      num: vote(/(?:^|\s)(\d{1,3})\s*번(?=\s|$)/gm, m => m[1] + '번')
+      num: vote(/(?:^|\s)(\d{1,3})\s*번(?=\s|$)/gm, m => m[1] + '번') || vote(/열\s+(\d{1,3})\s*$/gm, m => m[1] + '번')
     };
     const composed = [comp.grade, comp.floor, comp.block, comp.row, comp.num].filter(Boolean).join(' ');
-    const n = x => (x.match(/석|층|블록|구역|열|번/g) || []).length;
+    const n = x => (x.match(/석|층|블록|블럭|구역|열|번/g) || []).length;
     if (comp.num && n(composed) > n(seat || '')) seat = composed;
     if (seat && !/석/.test(seat) && comp.grade) seat = `${comp.grade} ${seat}`;
   }
@@ -979,7 +992,14 @@ function parseTicket(raw, hints) {
   const flat = strip(text);
   if (!venue || venue.length > 40 || !/[가-힣]{2}/.test(venue)) {
     venue = '';
-    for (const v of VENUES) if (flat.includes(strip(v))) { venue = v; break; }
+    for (const v of VENUES) { const k = strip(v); if (flat.includes(k) || (k.length >= 5 && (flat.includes(k.slice(1)) || flat.includes(k.slice(0, -1))))) { venue = v; break; } }
+    if (venue && !venue.includes(' ')) for (const l of lines) {
+      const k = strip(venue), sl = strip(l), i = Math.max(sl.indexOf(k), sl.indexOf(k.slice(1))); if (i < 0) continue;
+      const rest = l.replace(/\s+/g, ' ').split(new RegExp(venue.slice(1).split('').filter(c => c !== ' ').map(esc).join('\\s*')))[1] || '';
+      const hall = rest.trim().match(/^([가-힣A-Za-z]{2,10}(?:홀|당|극장|씨어터|관|실|센터|스테이지))(?=\s|$)/);
+      if (hall && !venue.includes(hall[1])) venue = venue + ' ' + hall[1];
+      break;
+    }
   }
   if (venue) out.venue = venue.replace(/\s*\(.*$/, '').trim();
   // 제목
@@ -988,8 +1008,10 @@ function parseTicket(raw, hints) {
   if (!title) {
     // 〈 〉로 감싼 작품명이 있는 줄이 가장 확실한 신호 (여러 번 읽혔으면 확신도가 높은 쪽)
     const src = hints && hints.lines && hints.lines.length ? hints.lines.map(x => ({ t: fixOCR(x.text).trim(), c: x.conf || 0 })) : lines.map(t => ({ t, c: 50 }));
-    const br = src.filter(x => /[〈<「『\[][^〉>」』\]]{2,}[〉>」』\]]/.test(x.t) && okTitle(x.t.replace(/[〈〉<>]/g, ' ')))
-      .sort((a, b) => b.c - a.c || b.t.length - a.t.length);
+    const br = src.filter(x => { const m = x.t.match(/[〈<「『\[]([^〉>」』\]]{2,})[〉>」』\]]/); return m && hg(m[1]) >= 2 && !/\d\s*인|\d\s*매/.test(m[1]) && okTitle(x.t.replace(/[〈〉<>]/g, ' ')); })
+      .map(x => { const inner = (x.t.match(/[〈<「『\[]([^〉>」』\]]+)/) || [])[1] || '';
+        return Object.assign(x, { sc: x.c - 5 * (inner.match(/[A-Za-z]/g) || []).length - 10 * (x.t.match(/(?:^|\s)[가-힣](?=\s|$)/g) || []).length }); })
+      .sort((a, b) => b.sc - a.sc || hg(b.t) - hg(a.t));
     if (br.length) title = br[0].t;
   }
   if (!title && hints && hints.lines && hints.lines.length) {
@@ -1276,10 +1298,39 @@ function openEditor(src, genreHint) {
   const autoSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
   const rawBox = h('details', { hidden: true }, h('summary', null, '읽은 글자 전체 보기'), h('pre'), h('button', { type: 'button', class: 'btn ghost', style: 'margin-top:8px', onclick: async e => { const pre = rawBox.querySelector('pre').textContent; const res = '[인식 결과] ' + JSON.stringify(lastParsed) + '\n[버전] ' + APP_VERSION + '\n' + pre; try { await navigator.clipboard.writeText(res); e.target.textContent = '복사했어요'; } catch { e.target.textContent = '복사가 안 돼요. 글자를 길게 눌러 복사해 주세요'; } } }, '읽은 글자 복사'));
   let lastParsed = {};
-  const paste = h('textarea', { placeholder: '예매 확인 문자나 메일 내용을 붙여 넣으세요.\n예) [NOL 티켓] 말러 교향곡 5번 / 2026.11.20(금) 19:30 / 롯데콘서트홀 / R석 1층 B구역 12열 8번 / 90,000원', hidden: true, 'aria-label': '예매 내용 붙여넣기' });
+  const ocrLines = h('div', { class: 'ocr-lines', hidden: true });
+  let target = 'title';
+  function drawOcrLines(r) {
+    const seen = new Set(), items = [];
+    for (const ln of (r.lines || [])) {
+      const t = fixOCR(ln.text).replace(/\s+/g, ' ').trim();
+      if (t.length < 2 || t.length > 45 || seen.has(strip(t))) continue;
+      const good = (t.match(/[가-힣A-Za-z0-9]/g) || []).length / t.length;
+      if (good < 0.6 || !/[가-힣]{2}|\d{2}|[A-Za-z]{3}/.test(t) || (ln.conf != null && ln.conf < 35)) continue;
+      seen.add(strip(t)); items.push(t);
+    }
+    ocrLines.textContent = '';
+    if (!items.length) { ocrLines.hidden = true; return; }
+    const names = { title: G[d.genre].title, venue: G[d.genre].venue, seat: G[d.genre].seat, price: '가격', vendor: '예매처', time: '시간' };
+    const tip = h('p');
+    const setTip = () => { tip.textContent = `틀린 칸이 있으면 아래 칸(공연명·좌석 등)을 먼저 누르고, 맞는 줄을 누르세요. 지금 넣을 칸: ${names[target] || '공연명'}`; };
+    setTip(); ocrLines._setTip = setTip;
+    ocrLines.append(tip, h('div', { class: 'kchips' }, items.slice(0, 40).map(t => h('button', { type: 'button', class: 'kchip', onclick: () => {
+      const el = F[target]; if (!el) return;
+      if (target === 'price') { const m = t.match(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})/); if (!m) return; el.value = m[1].replace(/[,.]/g, ''); }
+      else if (target === 'time') { const m = t.match(/([01]?\d|2[0-3])\s*:\s*([0-5]\d)/); if (!m) return; el.value = pad(+m[1]) + ':' + m[2]; }
+      else if (target === 'seat') el.value = cleanSeat(t) || t;
+      else if (target === 'title') el.value = cleanTitle(t);
+      else el.value = t;
+      el.parentNode.classList.remove('auto'); el.dispatchEvent(new Event('input'));
+      toast(`${names[target]} 칸에 넣었어요.`);
+    } }, t))));
+    ocrLines.hidden = false;
+  }
+  const paste = h('textarea', { placeholder: '예매 확인 문자·메일, 또는 사진 앱에서 복사한 티켓 글자를 붙여 넣으세요.\n예) [NOL 티켓] 말러 교향곡 5번 / 2026.11.20(금) 19:30 / 롯데콘서트홀 / R석 1층 B구역 12열 8번 / 90,000원', hidden: true, 'aria-label': '예매 내용 붙여넣기' });
   const pasteGo = h('button', { type: 'button', class: 'btn solid', hidden: true, onclick: () => { runParse(paste.value, '붙여 넣은 내용'); if (F.title.value || F.venue.value) kopisFind(); } }, '이 내용으로 채우기');
   async function ocrFromBlob(blob) {
-    try { const r = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)'; runParse(r.text, '티켓 사진', r); if (F.title.value || F.venue.value) kopisFind(); }
+    try { const r = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)'; runParse(r.text, '티켓 사진', r); drawOcrLines(r); if (F.title.value || F.venue.value) kopisFind(); }
     catch { autoSt.textContent = '글자 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인하거나, 사진 앱에서 글자를 길게 눌러 복사한 뒤 붙여 넣어 주세요.'; }
   }
   const photoIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': '티켓 사진 고르기' });
@@ -1403,12 +1454,13 @@ function openEditor(src, genreHint) {
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
     h('p', null, '공연명(또는 날짜와 공연장)을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
+    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법: 사진 앱에서 티켓 사진을 열고 글자를 길게 눌러 "모두 선택 → 복사"한 뒤, "예매 문자·메일 붙여넣기"에 넣으세요. 아이폰의 글자 인식이 이 앱보다 훨씬 정확해요.'),
     h('div', { class: 'auto-btns' },
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
       h('label', { class: 'btn solid' }, '티켓 사진으로 채우기', photoIn),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
     kopisSt, kopisList,
-    paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, rawBox);
+    paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, ocrLines, rawBox);
 
   // 기본 정보
   const basic = h('div', { class: 'fgrid c3' },
@@ -1527,6 +1579,10 @@ function openEditor(src, genreHint) {
   save.addEventListener('click', doSave);
   F.title.addEventListener('input', updateVisit); F.date.addEventListener('change', updateVisit);
   drawG(); applyGenre();
+  for (const k of ['title', 'venue', 'seat', 'price', 'vendor', 'time']) F[k].addEventListener('focus', () => {
+    target = k; for (const j of ['title', 'venue', 'seat', 'price', 'vendor', 'time']) F[j].parentNode.classList.toggle('target', j === k);
+    if (ocrLines._setTip) ocrLines._setTip();
+  });
 
   async function doSave() {
     const title = F.title.value.trim();
@@ -1647,7 +1703,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
 window.addEventListener('online', () => scheduleSync(300));
 window.TB_parse = parseTicket;
-window.TB_scan = async (blob, onProg) => { const big = await shrink(blob, 2000, 0.9); const r = await ocr(big.blob, onProg || (() => {})); return { text: fixOCR(r.text), parsed: parseTicket(r.text, r) }; };
+window.TB_scan = async (blob, onProg, max) => { const big = await shrink(blob, max || 2000, 0.9); const r = await ocr(big.blob, onProg || (() => {})); return { text: fixOCR(r.text), parsed: parseTicket(r.text, r) }; };
 
 render();
 if (cfg.token && cfg.owner) { setSync(cfg.lastSync ? 'ok' : 'local'); sync(false); } else setSync('local');
