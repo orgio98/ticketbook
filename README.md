@@ -42,7 +42,7 @@ GitHub Pages에 올려 아이폰·아이패드 사파리에서 홈 화면 앱으
 이 데이터에는 지금 공연 중이거나 예정인 공연만 있고, 지난 공연은 아래 아카이브에서 찾습니다.
 
 ### 지난 공연: 아카이브 (GitHub Actions, 처음 한 번 설정)
-`.github/workflows/archive.yml`이 매일 03:40에 KOPIS에서 **2025년 이후 서울·경기의 뮤지컬·연극·클래식** 공연을 모아
+`.github/workflows/archive.yml`이 매일 03:40에 KOPIS에서 **2023년 이후 서울·경기의 뮤지컬·연극·클래식** 공연을 모아
 `archive/YYYY-MM.json`에 쌓습니다. 앱은 관람 날짜의 달 파일만 읽어서 지난 공연도 찾습니다.
 
 1. `ticketbook` 저장소 → Settings → Secrets and variables → Actions → **New repository secret**

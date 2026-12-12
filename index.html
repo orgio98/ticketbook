@@ -367,7 +367,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 f';
+const APP_VERSION = '2026-12-12 g';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -774,6 +774,21 @@ function openDetail(id, keepScroll) {
   const body = h('div', { class: 'ov-body' });
   const c = coverOf(t);
   body.append(h('figure', { class: 'd-hero' }, c ? h('button', { type: 'button', class: 'hit', style: 'display:grid;place-items:center', onclick: () => lightbox(refsOf(t), refsOf(t).indexOf(c)), 'aria-label': '사진 크게 보기' }, imgEl(c, t.title)) : typoCover(t)));
+  if (!c && !t._sample && t.genre !== 'exhibit') {
+    const st = h('p', { class: 'auto-st' }), res = h('div', { class: 'kres' });
+    const btn = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+      btn.disabled = true; st.textContent = '포스터를 찾는 중…'; res.textContent = '';
+      try {
+        const list = (await findShows(t.title, t.date, t.venue, t.genre)).filter(x => x.poster);
+        if (!list.length) { st.textContent = '포스터를 찾지 못했어요. 편집에서 공연명을 KOPIS 표기(예: 레미제라블)로 바꾸거나 공연장을 적어 보세요. 직접 사진을 넣어도 돼요.'; return; }
+        st.textContent = '이 공연이 맞으면 눌러 주세요.';
+        list.slice(0, 8).forEach(x => res.append(h('button', { type: 'button', class: 'kres-i', onclick: () => { const tt = tickets.find(y => y.id === t.id); if (!tt) return; attachPoster(tt, x); persist(); render(); openDetail(t.id, true); scheduleSync(); toast('포스터를 표지로 붙였어요.'); } },
+          h('img', { src: posterURL(x.poster), alt: '', loading: 'lazy' }), h('span', null, h('b', null, x.title), h('small', null, [venueName(x.venue), x.from === x.to ? x.from : `${x.from} ~ ${x.to}`].filter(Boolean).join(' · '))))));
+      } catch (e) { st.textContent = e.nodata ? '공연 데이터를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : kopisErr(e); }
+      finally { btn.disabled = false; }
+    } }, '포스터 찾기');
+    body.append(h('div', { style: 'margin:-8px 0 24px' }, btn, st, res));
+  }
   body.append(kicker(t, vm), h('h1', { class: 'd-title' }, t.title || '제목 없음'));
   const sub = [fmtDate(t, true), fmtTime(t.time), t.venue].filter(Boolean).join(' · ');
   body.append(h('p', { class: 'd-sub' }, sub));
@@ -1223,7 +1238,8 @@ async function findShows(title, date, venue, genre) {
   const arch = date ? await loadArchive(date.slice(0, 7)) : [];
   const pool = mine.list.concat(arch.filter(a => !mine.list.some(m => m.id === a.id)));
   if (pool.length) {
-    const scored = pool.map(c => [c, score(c)]).filter(([, sc]) => tk ? sc.ts > 0 : sc.vOK && sc.dOK);
+    let scored = pool.map(c => [c, score(c)]).filter(([, sc]) => tk ? sc.ts > 0 : sc.vOK && sc.dOK);
+    if (tk && vk && date && !scored.some(([, sc]) => sc.dOK)) scored = scored.concat(pool.map(c => [c, score(c)]).filter(([, sc]) => sc.vOK && sc.dOK));
     if (tk && date) {
       const seenT = new Set(scored.map(([c]) => coreKey(c.title)));
       for (const x of mine.casts) {
@@ -1245,6 +1261,40 @@ async function findShows(title, date, venue, genre) {
   if (!out.size && kopisErrSeen) throw kopisErrSeen;
   if (!out.size && !mine.ok && !arch.length && !cfg.kopis) { const e = new Error('nodata'); e.nodata = true; throw e; }
   return [...out.values()];
+}
+
+/* ───────── 포스터 자동으로 붙이기 ───────── */
+function posterPick(t, list) {
+  // 관람일이 공연 기간 안에 있고, 제목이나 공연장이 맞는 후보 중 하나로 좁혀질 때만 자동으로 고른다
+  const tk = coreKey(t.title), vk = strip(t.venue || '').slice(0, 4);
+  const ok = list.filter(c => c.poster && c.from && c.from <= t.date && t.date <= (c.to || c.from))
+    .map(c => ({ c, title: sameShow(coreKey(c.title), tk), venue: !!vk && strip(c.venue).includes(vk) }))
+    .filter(x => x.title || x.venue);
+  const both = ok.filter(x => x.title && x.venue);
+  if (both.length === 1) return both[0].c;
+  if (!both.length) { const tOnly = ok.filter(x => x.title); if (tOnly.length === 1) return tOnly[0].c; if (!tOnly.length && ok.length === 1) return ok[0].c; }
+  return null;
+}
+function attachPoster(t, c) {
+  t.media.poster = t.media.poster || [];
+  t.media.poster.push({ id: uid(), remote: httpsURL(c.poster) });
+  if (!t.kopisId) t.kopisId = c.id;
+  t.updatedAt = Date.now();
+}
+const posterTried = lsGet('tb.posterTried.v1', {});
+let posterRunning = false;
+async function autoPosters() {
+  if (posterRunning) return; posterRunning = true;
+  try {
+    const week = Date.now() - 7 * 864e5; let changed = 0;
+    const todo = live().filter(t => !refsOf(t).length && t.genre !== 'exhibit' && t.title && t.date && !(posterTried[t.id] > week)).slice(0, 30);
+    for (const t of todo) {
+      posterTried[t.id] = Date.now();
+      try { const c = posterPick(t, await findShows(t.title, t.date, t.venue, t.genre)); if (c) { attachPoster(t, c); changed++; } } catch { /* 다음에 다시 */ }
+    }
+    lsSet('tb.posterTried.v1', posterTried);
+    if (changed) { persist(); render(); refreshDetail(); scheduleSync(); toast(`포스터 ${changed}개를 표지로 붙였어요.`); }
+  } finally { posterRunning = false; }
 }
 
 /* ───────── 편집 ───────── */
@@ -1366,7 +1416,7 @@ function openEditor(src, genreHint) {
     kopisSt.textContent = '공연 정보를 찾는 중…';
     try {
       const list = await findShows(title, date, venue, d.genre);
-      if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나(예: 베토벤), 날짜와 공연장만 넣고 다시 찾아보세요. 지난 공연은 2025년 이후 서울·경기의 뮤지컬·연극·클래식이 모여 있어요.'; return; }
+      if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나(예: 베토벤), 날짜와 공연장만 넣고 다시 찾아보세요. 지난 공연은 2023년 이후 서울·경기의 뮤지컬·연극·클래식이 모여 있어요.'; return; }
       kopisSt.textContent = `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
       list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i', onclick: () => kopisPick(c) },
         c.poster ? h('img', { src: posterURL(c.poster), alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
@@ -1670,7 +1720,7 @@ function openSettings() {
       h('div', { class: 'set' },
         h('p', null, '뮤지컬 스케줄러와 클래식 공연 일정 앱이 매일 모아 두는 공연 데이터를 그대로 씁니다. 따로 설정할 것은 없어요.'),
         mySt,
-        h('p', null, '지난 공연은 이 저장소의 GitHub Actions가 매일 KOPIS에서 모아 두는 아카이브(2025년~, 서울·경기 뮤지컬·연극·클래식)에서 찾아요. 그 밖의 공연까지 찾으려면 worker.js로 중계 서버를 만들어 주소를 넣으세요. 선택 사항이에요.'),
+        h('p', null, '지난 공연은 이 저장소의 GitHub Actions가 매일 KOPIS에서 모아 두는 아카이브(2023년~, 서울·경기 뮤지컬·연극·클래식)에서 찾아요. 그 밖의 공연까지 찾으려면 worker.js로 중계 서버를 만들어 주소를 넣으세요. 선택 사항이에요.'),
         kSt,
         h('div', { class: 'fld' }, h('label', { for: 's-kopis' }, 'KOPIS 중계 서버 주소 (선택)'), kIn),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn burg', type: 'button', onclick: kSave }, '저장하고 확인')))),
@@ -1706,7 +1756,7 @@ window.TB_parse = parseTicket;
 window.TB_scan = async (blob, onProg, max) => { const big = await shrink(blob, max || 2000, 0.9); const r = await ocr(big.blob, onProg || (() => {})); return { text: fixOCR(r.text), parsed: parseTicket(r.text, r) }; };
 
 render();
-if (cfg.token && cfg.owner) { setSync(cfg.lastSync ? 'ok' : 'local'); sync(false); } else setSync('local');
+if (cfg.token && cfg.owner) { setSync(cfg.lastSync ? 'ok' : 'local'); sync(false).then(() => setTimeout(autoPosters, 1500)); } else { setSync('local'); setTimeout(autoPosters, 1500); }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

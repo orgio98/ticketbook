@@ -11,7 +11,7 @@ archive/YYYY-MM.json 으로 저장한다. 앱은 관람 날짜의 달 파일만 
 
 환경변수
   KOPIS_SERVICE_KEY (필수)  KOPIS 서비스키 (KOPIS_API_KEY 이름도 인식)
-  ARCHIVE_START            모으기 시작할 날짜 (기본 2025-01-01)
+  ARCHIVE_START            모으기 시작할 날짜 (기본 2023-01-01)
   ARCHIVE_AREAS            시도 코드, 쉼표로 (기본 11,41 = 서울, 경기)
   ARCHIVE_MAX_DETAILS      한 번에 받을 상세 수 (기본 5000)
   ARCHIVE_TIME_BUDGET_MIN  실행 시간 상한, 분 (기본 100)
@@ -30,7 +30,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 KEY = (os.environ.get("KOPIS_SERVICE_KEY") or os.environ.get("KOPIS_API_KEY") or "").strip()
-START = date.fromisoformat(os.environ.get("ARCHIVE_START", "2025-01-01"))
+START = date.fromisoformat(os.environ.get("ARCHIVE_START", "2023-01-01"))
 AHEAD_DAYS = 60
 AREAS = [a.strip() for a in os.environ.get("ARCHIVE_AREAS", "11,41").split(",") if a.strip()]
 GENRES = {"GGGA": "뮤지컬", "AAAA": "연극", "CCCA": "서양음악(클래식)"}
