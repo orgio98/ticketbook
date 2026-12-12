@@ -363,6 +363,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
+const APP_VERSION = '2026-12-12 c';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -1273,7 +1274,8 @@ function openEditor(src, genreHint) {
 
   // 자동 인식
   const autoSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
-  const rawBox = h('details', { hidden: true }, h('summary', null, '읽은 글자 전체 보기'), h('pre'));
+  const rawBox = h('details', { hidden: true }, h('summary', null, '읽은 글자 전체 보기'), h('pre'), h('button', { type: 'button', class: 'btn ghost', style: 'margin-top:8px', onclick: async e => { const pre = rawBox.querySelector('pre').textContent; const res = '[인식 결과] ' + JSON.stringify(lastParsed) + '\n[버전] ' + APP_VERSION + '\n' + pre; try { await navigator.clipboard.writeText(res); e.target.textContent = '복사했어요'; } catch { e.target.textContent = '복사가 안 돼요. 글자를 길게 눌러 복사해 주세요'; } } }, '읽은 글자 복사'));
+  let lastParsed = {};
   const paste = h('textarea', { placeholder: '예매 확인 문자나 메일 내용을 붙여 넣으세요.\n예) [NOL 티켓] 말러 교향곡 5번 / 2026.11.20(금) 19:30 / 롯데콘서트홀 / R석 1층 B구역 12열 8번 / 90,000원', hidden: true, 'aria-label': '예매 내용 붙여넣기' });
   const pasteGo = h('button', { type: 'button', class: 'btn solid', hidden: true, onclick: () => { runParse(paste.value, '붙여 넣은 내용'); if (F.title.value || F.venue.value) kopisFind(); } }, '이 내용으로 채우기');
   async function ocrFromBlob(blob) {
@@ -1285,13 +1287,13 @@ function openEditor(src, genreHint) {
     const f = photoIn.files && photoIn.files[0]; photoIn.value = ''; if (!f) return;
     autoSt.textContent = '사진을 준비하는 중…';
     try {
-      const big = await shrink(f, 2000, 0.9);
+      const big = await shrink(f, 2600, 0.92);
       await addImages('ticket', [f]);
       await ocrFromBlob(big.blob);
     } catch { autoSt.textContent = '이 사진을 열 수 없어요. 다른 형식(JPG, PNG)으로 다시 시도해 주세요.'; }
   });
   function runParse(text, from, hints) {
-    const p = parseTicket(text, hints), done = [];
+    const p = parseTicket(text, hints), done = []; lastParsed = p;
     const names = { title: G[d.genre].title, date: '날짜', time: '시간', venue: G[d.genre].venue, seat: G[d.genre].seat, price: '가격', vendor: '예매처' };
     if (p.genre && !genreTouched) { d.genre = p.genre; drawG(); applyGenre(); done.push('카테고리'); }
     for (const k of ['title', 'date', 'time', 'venue', 'seat', 'price', 'vendor']) {
@@ -1621,7 +1623,7 @@ function openSettings() {
         h('p', null, '기록 전체를 JSON 파일로 내려받거나, 백업 파일을 불러와 합칠 수 있어요. 사진은 저장소에 그대로 남아 있어요.'),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', onclick: exportJSON }, 'JSON으로 내보내기'), h('button', { class: 'btn ghost', type: 'button', onclick: () => fileIn.click() }, 'JSON 불러오기'), fileIn))),
     h('section', { class: 'e-sec' }, h('h2', null, '홈 화면에 추가', h('span', { class: 'en' }, 'Install')),
-      h('div', { class: 'set' }, h('p', null, '사파리에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 열려요.')))));
+      h('div', { class: 'set' }, h('p', null, '사파리에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 열려요.'), h('p', { style: 'color:var(--mute);font-size:13px' }, '앱 버전 ' + APP_VERSION)))));
   openOv('#ov-settings');
 }
 
