@@ -45,38 +45,85 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <style>
 .page{max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) max(20px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 120px) max(20px,env(safe-area-inset-left))}
 @media(min-width:768px){.page{padding-left:max(44px,env(safe-area-inset-left));padding-right:max(44px,env(safe-area-inset-right))}}
-.mast{position:relative;padding:6px 0 22px;border-bottom:1px solid var(--ink)}
-.mast::after{content:"";position:absolute;left:0;right:0;bottom:-5px;border-bottom:1px solid var(--ink)}
+.mast{position:relative;padding:4px 0 0}
 .mast-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.over{margin:0;font:600 11.5px/1.2 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--bronze)}
-.mast-act{display:flex;align-items:center;gap:10px}
-.sync{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute);background:none;border:0;padding:6px 0}
+.over{margin:0;font:600 11px/1.2 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--bronze)}
+.mast-act{display:flex;align-items:center;gap:8px}
+.sync{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mute);background:none;border:0;padding:6px 2px}
 .sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--rule)}
 .sync[data-s="ok"]::before{background:#4f7a5a}.sync[data-s="busy"]::before{background:var(--bronze)}.sync[data-s="error"]::before{background:#b23a3a}
-.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--card);display:inline-grid;place-items:center;padding:0}
+@media(max-width:420px){.sync{font-size:0;gap:0;padding:6px}.sync::before{width:9px;height:9px}}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--card);display:inline-grid;place-items:center;padding:0;color:var(--ink)}
 .icon-btn svg{width:19px;height:19px}
-@media(max-width:480px){.over{font-size:10px;letter-spacing:.16em}.over span{display:block;margin-top:4px}}
-.mast h1{margin:20px 0 8px;font:700 clamp(42px,9vw,78px)/1.04 var(--serif);letter-spacing:-.025em}
-.dek{margin:0;color:var(--ink2);font-size:15px}
-.dek .num{font-size:19px;font-weight:600;color:var(--ink);margin:0 1px}
+.icon-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mast-title{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin:22px 0 0;padding-bottom:18px;border-bottom:1px solid var(--ink);position:relative}
+.mast-title::after{content:"";position:absolute;left:0;right:0;bottom:-5px;border-bottom:1px solid var(--ink)}
+.mast h1{margin:0;font:700 clamp(46px,11vw,84px)/1 var(--serif);letter-spacing:-.03em}
+.mast h1 small{display:block;margin-top:10px;font:500 italic clamp(18px,3.4vw,23px)/1 var(--latin);letter-spacing:.01em;color:var(--bronze)}
+.issue{margin:0;text-align:right;font:500 12.5px/1.5 var(--sans);color:var(--mute);letter-spacing:.06em}
+.issue b{display:block;font:500 clamp(26px,5vw,34px)/1 var(--latin);color:var(--ink);letter-spacing:.02em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:24px 0 0}
+.stat{padding:0 14px;border-left:1px solid var(--rule);min-width:0}
+.stat:first-child{padding-left:0;border-left:0}
+.stat b{display:block;font:500 clamp(40px,10vw,60px)/1 var(--latin);font-variant-numeric:lining-nums}
+.stat span{display:block;margin-top:6px;font-size:12.5px;color:var(--mute);letter-spacing:.04em}
+.gbar{margin:20px 0 0}
+.gbar .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--paper2);gap:2px}
+.gbar .bar i{display:block;background:var(--g)}
+.gbar .leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:9px;font-size:12px;color:var(--ink2)}
+.gbar .leg span{display:inline-flex;align-items:center;gap:6px}
+.gbar .leg span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--g)}
+.gbar .leg em{font-style:normal;font-family:var(--latin);font-size:14px;color:var(--mute)}
 </style>
 <div class="page">
 <header class="mast">
   <div class="mast-top">
-    <p class="over">The Ticket Album · <span id="vol">Vol.</span></p>
+    <p class="over">The Ticket Album</p>
     <div class="mast-act">
       <button class="sync" id="sync-state" type="button" data-s="local">이 기기에만 저장</button>
+      <button class="icon-btn" id="btn-search" type="button" aria-label="찾기" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      </button>
       <button class="icon-btn" id="btn-settings" type="button" aria-label="설정">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </div>
   </div>
-  <h1>나의 티켓북</h1>
-  <p class="dek" id="dek"></p>
+  <div class="mast-title">
+    <h1>나의 티켓북<small>a season of evenings</small></h1>
+    <p class="issue"><b id="vol"></b><span id="vol-sub"></span></p>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="gbar" id="gbar"></div>
 </header>
 
 <style>
-.ctrl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:26px 0 14px}
+.feature{margin:36px 0 0}
+.feature .lab{display:flex;align-items:center;gap:10px;margin:0 0 14px;font:600 11.5px var(--sans);letter-spacing:.22em;color:var(--bronze)}
+.feature .lab::after{content:"";flex:1;border-top:1px solid var(--rule)}
+.feat{display:grid;grid-template-columns:116px minmax(0,1fr);gap:18px;align-items:stretch;width:100%;padding:0;border:0;background:none;text-align:left;color:inherit}
+@media(min-width:700px){.feat{grid-template-columns:170px minmax(0,1fr);gap:30px}}
+.feat .cover{aspect-ratio:3/4}
+.feat .typo{padding:12px 10px}
+.feat .typo .t{font-size:15px}
+.feat-body{display:flex;flex-direction:column;justify-content:center;min-width:0;border-top:3px solid var(--g);padding-top:12px}
+.feat-dd{font:500 clamp(44px,10vw,66px)/.9 var(--latin);color:var(--gt);letter-spacing:-.01em}
+.feat-dd small{font:600 12px var(--sans);letter-spacing:.14em;color:var(--mute);margin-left:8px;vertical-align:middle}
+.feat h2{margin:10px 0 6px;font:700 clamp(20px,4.6vw,30px)/1.28 var(--serif)}
+.feat p{margin:0;font-size:13.5px;color:var(--ink2)}
+.feat .q{margin-top:10px;font:400 15px/1.6 var(--serif);color:var(--ink2)}
+</style>
+<section class="feature" id="feature" hidden></section>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:34px 0 14px;padding-top:16px;border-top:1px solid var(--rule)}
+.fbtn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--rule);border-radius:999px;background:var(--card);font-size:14px;color:var(--ink2)}
+.fbtn svg{width:16px;height:16px}
+.fbtn b{min-width:20px;height:20px;border-radius:10px;background:var(--bronze);color:#fff;font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
+.fbtn[aria-expanded="true"]{border-color:var(--ink);color:var(--ink)}
+.fpanel{margin:10px 0 0;padding:14px;border:1px solid var(--rule);background:var(--card);display:flex;flex-direction:column;gap:10px}
+.fpanel .selects{margin:0}
+.tmode{display:flex;justify-content:flex-end;margin:-4px 0 0}
 .seg{display:inline-flex;border:1px solid var(--ink);border-radius:999px;padding:3px;background:var(--card)}
 .seg button{border:0;background:none;padding:7px 15px;border-radius:999px;font-size:14px;color:var(--ink2);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
@@ -108,21 +155,26 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     <button type="button" data-v="ticket">티켓형</button>
     <button type="button" data-v="list">목록형</button>
   </div>
-  <div class="seg thin" id="status-seg" role="group" aria-label="관람 상태">
+  <button class="fbtn" id="btn-filter" type="button" aria-expanded="false" aria-controls="fpanel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"/></svg>필터<b id="fcount" hidden></b>
+  </button>
+</nav>
+<div class="chips" id="genre-chips" role="group" aria-label="장르"></div>
+<div class="fpanel" id="fpanel" hidden>
+  <div class="seg thin" id="status-seg" role="group" aria-label="관람 상태" style="align-self:flex-start">
     <button type="button" data-s="all">전체</button>
     <button type="button" data-s="done">관람 완료</button>
     <button type="button" data-s="upcoming">관람 예정</button>
   </div>
-</nav>
-<div class="chips" id="genre-chips" role="group" aria-label="장르"></div>
-<div class="selects">
-  <label class="sel" id="w-year"><span>연도</span><select id="f-year"></select></label>
-  <label class="sel" id="w-venue"><span>공연장</span><select id="f-venue"></select></label>
-  <label class="sel" id="w-rating"><span>별점</span><select id="f-rating"></select></label>
+  <div class="selects">
+    <label class="sel" id="w-year"><span>연도</span><select id="f-year"></select></label>
+    <label class="sel" id="w-venue"><span>공연장</span><select id="f-venue"></select></label>
+    <label class="sel" id="w-rating"><span>별점</span><select id="f-rating"></select></label>
+  </div>
+  <button class="linkbtn" id="f-reset" type="button" hidden style="align-self:flex-start">필터 지우기</button>
 </div>
-<div class="qrow">
+<div class="qrow" id="qrow" hidden>
   <input class="search" id="f-q" type="search" placeholder="제목, 출연진, 작가로 찾기" aria-label="기록 찾기">
-  <button class="linkbtn" id="f-reset" type="button" hidden>필터 지우기</button>
 </div>
 <div class="banner" id="sample-banner" hidden>
   <span>지금 보이는 5편은 예시입니다. 첫 기록을 남기면 사라져요.</span>
@@ -176,6 +228,35 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mount img{display:block;width:100%;max-height:380px;object-fit:contain;background:var(--paper2)}
 .mount figcaption{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:13px;color:var(--ink2)}
 .mount figcaption b{font:700 14.5px/1.4 var(--serif);color:var(--ink)}
+/* 새 티켓: 공연명 띠 + 포스터 배경 + 절취선 */
+.tk2{position:relative;display:block;border-radius:12px;overflow:hidden;background:var(--card);box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 30px -22px rgba(50,30,10,.55);border:1px solid rgba(0,0,0,.06)}
+.tk2-band{position:relative;height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;color:#fff;background:var(--g);overflow:hidden}
+.tk2-band .bg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(16px) saturate(1.5) brightness(.6);transform:scale(1.15)}
+.tk2-band::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(0,0,0,0) 45%,rgba(0,0,0,.22))}
+.tk2-logo{position:relative;z-index:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.tk2-logo.r{flex:none;max-width:34%;opacity:.95}
+.tk2[data-g="musical"] .tk2-logo{font:800 22px/1 var(--serif);letter-spacing:-.02em}
+.tk2[data-g="classical"] .tk2-logo{font:600 20px/1 var(--serif);letter-spacing:.02em}
+.tk2[data-g="classical"] .tk2-logo.l::before{content:"♩ ";font-size:15px;opacity:.75}
+.tk2[data-g="play"] .tk2-logo{font:800 20px/1 var(--sans);letter-spacing:.06em}
+.tk2[data-g="exhibit"] .tk2-logo{font:300 19px/1 var(--sans);letter-spacing:.22em}
+.tk2[data-g="etc"] .tk2-logo{font:700 20px/1 var(--sans)}
+.tk2-logo.r{font-size:14px!important;letter-spacing:.04em!important}
+.tk2-body{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);min-height:150px}
+.tk2-body .bgp{position:absolute;right:-6%;top:50%;width:62%;height:auto;transform:translateY(-50%);opacity:.10;filter:grayscale(.2);pointer-events:none}
+.tk2-body .wm{position:absolute;right:-8px;bottom:-14px;font:800 64px/1 var(--serif);color:var(--g);opacity:.05;white-space:nowrap;pointer-events:none;letter-spacing:-.03em}
+.tk2-stub{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 6px;text-align:center;border-right:2px dashed rgba(0,0,0,.14);font-size:12.5px;color:var(--ink2)}
+.tk2-stub::before,.tk2-stub::after{content:"";position:absolute;right:-10px;width:18px;height:18px;border-radius:50%;background:var(--paper)}
+.tk2-stub::before{top:-9px}.tk2-stub::after{bottom:-9px}
+.tk2-stub .v{color:var(--mute);font-size:12px}
+.tk2-stub .d{font:600 16px/1.15 var(--latin);color:var(--ink);font-variant-numeric:lining-nums}
+.tk2-stub .s{font-size:12px;line-height:1.35;color:var(--ink2);word-break:keep-all}
+.tk2-info{position:relative;display:flex;flex-direction:column;justify-content:center;gap:9px;padding:16px 16px 16px 18px;min-width:0}
+.tk2-row{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;font-size:14px;line-height:1.4;color:var(--ink)}
+.tk2-row svg{width:17px;height:17px;margin-top:1px;color:var(--mute)}
+.tk2-row.muted{color:#a89c8f}
+.tk2-tags{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:2px}
+.tk2-tags .kick{margin:0}
 .pt{display:grid;grid-template-columns:minmax(0,1fr) 88px;background:var(--card);border:1px solid var(--rule);border-top:6px solid var(--g);box-shadow:0 16px 26px -22px rgba(50,30,10,.6)}
 .pt-main{padding:15px 18px 16px;min-width:0}
 .admit{font:600 10.5px/1.4 var(--sans);letter-spacing:.26em;color:var(--gt);margin:0 0 8px}
@@ -373,7 +454,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 n';
+const APP_VERSION = '2026-12-12 o';
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 /* ───────── 기본 도구 ───────── */
@@ -469,7 +550,7 @@ const SAMPLES = [
 const KEY = { t: 'tb.tickets.v1', c: 'tb.cfg.v1', ui: 'tb.ui.v1' };
 let tickets = (lsGet(KEY.t, []) || []).map(norm);
 let cfg = Object.assign({ owner: '', repo: 'ticketbook-data', token: '', lastSync: 0, kopis: '' }, lsGet(KEY.c, {}));
-const ui = Object.assign({ view: 'album', status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }, { view: (lsGet(KEY.ui, {}) || {}).view || 'album' });
+const ui = Object.assign({ view: 'album', status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '', tmode: 'design' }, { view: (lsGet(KEY.ui, {}) || {}).view || 'album', tmode: (lsGet(KEY.ui, {}) || {}).tmode || 'design' });
 function persist() { if (!lsSet(KEY.t, tickets)) toast('이 기기 저장 공간이 부족해요. 설정에서 백업해 주세요.'); }
 function saveCfg() { lsSet(KEY.c, cfg); }
 const live = () => tickets.filter(t => !t.deleted);
@@ -642,14 +723,41 @@ function actorCount(name, upto, list) {
 }
 
 /* ───────── 머리말 · 필터 ───────── */
+const MONTH_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function renderMast() {
-  const all = dataset(), y = new Date().getFullYear();
-  const thisYear = all.filter(t => (t.date || '').startsWith(String(y)) && !isUpcoming(t)).length;
-  const up = all.filter(isUpcoming).length;
+  const all = dataset(), now = new Date(), y = now.getFullYear();
+  const yr = all.filter(t => (t.date || '').startsWith(String(y)) && !isUpcoming(t));
+  const up = all.filter(isUpcoming), seen = all.filter(t => !isUpcoming(t));
   $('#vol').textContent = 'Vol. ' + y;
-  const d = $('#dek'); d.textContent = '';
-  d.append('지금까지 ', h('span', { class: 'num' }, String(all.filter(t => !isUpcoming(t)).length)), '편을 보았고, 올해 ', h('span', { class: 'num' }, String(thisYear)), '편 · 관람 예정 ', h('span', { class: 'num' }, String(up)), '편');
+  $('#vol-sub').textContent = MONTH_EN[now.getMonth()] + ' Issue';
+  const st = $('#stats'); st.textContent = '';
+  [[yr.length, `${y}년 관람`], [seen.length, '지금까지'], [up.length, '관람 예정']].forEach(([n, l]) => st.append(h('div', { class: 'stat' }, h('b', null, String(n)), h('span', null, l))));
+  const gb = $('#gbar'); gb.textContent = '';
+  const base = yr.length ? yr : seen, cnt = {};
+  base.forEach(t => { cnt[t.genre] = (cnt[t.genre] || 0) + 1; });
+  const keys = GKEYS.filter(k => cnt[k]);
+  if (keys.length) {
+    gb.append(h('div', { class: 'bar', role: 'img', 'aria-label': (yr.length ? `${y}년 ` : '') + '장르별 관람 비율' }, keys.map(k => h('i', { style: gv(k) + `;flex:${cnt[k]}` }))),
+      h('div', { class: 'leg' }, keys.map(k => h('span', { style: gv(k) }, G[k].name, h('em', null, String(cnt[k]))))));
+  }
+  renderFeature(all, up, seen);
   $('#sample-banner').hidden = live().length > 0;
+}
+function renderFeature(all, up, seen) {
+  const box = $('#feature'); box.textContent = '';
+  const next = up.slice().sort(byAsc)[0], last = seen.slice().sort(byDesc)[0];
+  const t = next || last; if (!t) { box.hidden = true; return; }
+  const vm = visitMap(all), v = vm.get(t.id);
+  const meta = [fmtDate(t), fmtTime(t.time), t.venue].filter(Boolean).join(' · ');
+  box.append(h('p', { class: 'lab' }, next ? 'NEXT · 다가오는 공연' : 'LAST · 최근 관람'),
+    h('button', { type: 'button', class: 'feat', style: gv(t.genre), onclick: () => openDetail(t.id) },
+      coverBox(t),
+      h('div', { class: 'feat-body' },
+        next ? h('div', { class: 'feat-dd' }, dday(t), h('small', null, G[t.genre].name + (v ? ' · ' + visitLabel(v.n) : ''))) : h('p', { class: 'kick', style: 'margin:0' }, G[t.genre].name, v ? h('span', { class: 'badge' }, visitLabel(v.n)) : null),
+        h('h2', null, t.title || '제목 없음'), h('p', null, meta),
+        !next && t.oneLine ? h('p', { class: 'q' }, '“' + t.oneLine + '”') : null,
+        !next ? stars(t.rating) : null)));
+  box.hidden = false;
 }
 function renderFilters() {
   const all = dataset();
@@ -666,7 +774,15 @@ function renderFilters() {
   const venues = Object.keys(vc).sort((a, b) => vc[b] - vc[a] || a.localeCompare(b, 'ko'));
   fillSel('#f-venue', [['all', '전체']].concat(venues.map(v => [v, `${v} (${vc[v]})`])), ui.venue, '#w-venue');
   fillSel('#f-rating', [['all', '전체'], ['5', '★★★★★'], ['4', '★4 이상'], ['3', '★3 이상'], ['0', '별점 없음']], ui.rating, '#w-rating');
-  $('#f-reset').hidden = !(ui.genre !== 'all' || ui.year !== 'all' || ui.venue !== 'all' || ui.rating !== 'all' || ui.status !== 'all' || ui.q);
+  const nf = [ui.year !== 'all', ui.venue !== 'all', ui.rating !== 'all', ui.status !== 'all'].filter(Boolean).length;
+  $('#fcount').hidden = !nf; $('#fcount').textContent = String(nf);
+  $('#f-reset').hidden = !(nf || ui.genre !== 'all' || ui.q);
+  const tm = $('#tmode'); if (tm) tm.remove();
+  if (ui.view === 'ticket' && dataset().some(t => t.media.ticket.length)) {
+    $('#genre-chips').after(h('div', { class: 'tmode', id: 'tmode' }, h('div', { class: 'seg thin', role: 'group', 'aria-label': '티켓 모양' },
+      h('button', { type: 'button', 'aria-pressed': String(ui.tmode !== 'photo'), onclick: () => { ui.tmode = 'design'; lsSet(KEY.ui, { view: ui.view, tmode: ui.tmode }); render(); } }, '디자인 티켓'),
+      h('button', { type: 'button', 'aria-pressed': String(ui.tmode === 'photo'), onclick: () => { ui.tmode = 'photo'; lsSet(KEY.ui, { view: ui.view, tmode: ui.tmode }); render(); } }, '실물 사진'))));
+  }
 }
 function fillSel(sel, opts, cur, wrap) {
   const s = $(sel); s.textContent = '';
@@ -733,24 +849,49 @@ function albumCard(t, vm, lead) {
         lead && t.oneLine ? h('p', { class: 'quote' }, t.oneLine) : null)));
 }
 function rot(id) { let n = 0; for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 997; return ((n % 7) - 3) * 0.35 + 'deg'; }
+const ICON = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 11V6.5A2.5 2.5 0 0 1 9.5 4h5A2.5 2.5 0 0 1 17 6.5V11"/><path d="M5 11h14v5H5zM7 16v4M17 16v4"/></svg>',
+  ppl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.2c2.4-.2 4.4 1.3 5 4.3"/></svg>'
+};
+const icon = k => { const sp = document.createElement('span'); sp.innerHTML = ICON[k]; return sp.firstChild; };
+function castLine(t) {
+  if (t.genre === 'musical' || t.genre === 'play') return t.stage.cast.map(c => c.actor).filter(Boolean).slice(0, 5).join(', ');
+  if (t.genre === 'classical') return [t.classical.conductor, t.classical.soloist, t.classical.orchestra].filter(Boolean).join(', ');
+  if (t.genre === 'exhibit') return (t.exhibit.artists || '').split('\n')[0];
+  return '';
+}
 function ticketCard(t, vm) {
   const tk = t.media.ticket[0];
-  if (tk) {
+  if (tk && ui.tmode === 'photo') {
     return h('article', { style: gv(t.genre) }, h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
       h('figure', { class: 'mount', style: '--r:' + rot(t.id) }, imgEl(tk, t.title + ' 티켓'),
         h('figcaption', null, h('span', null, h('b', null, t.title), h('br'), fmtDate(t)), kicker(t, vm)))));
   }
-  const p = dparts(t.date);
-  const dl = h('dl', null,
-    h('div', null, h('dt', null, 'DATE'), h('dd', null, p ? `${p.y}.${pad(p.mo)}.${pad(p.d)}` : '—')),
-    h('div', null, h('dt', null, 'TIME'), h('dd', null, t.time || '—')),
-    h('div', null, h('dt', null, t.genre === 'exhibit' ? 'VENUE' : 'HALL'), h('dd', null, t.venue || '—')),
-    h('div', null, h('dt', null, t.genre === 'exhibit' ? 'ENTRY' : 'SEAT'), h('dd', null, t.seat || '—')));
-  return h('article', { style: gv(t.genre) }, h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
-    h('div', { class: 'pt' },
-      h('div', { class: 'pt-main' }, h('p', { class: 'admit' }, 'ADMIT ONE · ' + G[t.genre].admit), h('h3', null, t.title || '제목 없음'), dl,
-        h('div', { style: 'margin-top:10px' }, kicker(t, vm), stars(t.rating))),
-      h('div', { class: 'pt-stub' }, h('span', { class: 'mo' }, p ? MON[p.mo - 1] : ''), h('span', { class: 'dd' }, p ? String(p.d) : '?'), h('span', { class: 'no' }, t.price ? won(t.price) : (p ? String(p.y) : ''))))));
+  const p = dparts(t.date), cover = coverOf(t), title = t.title || '제목 없음';
+  const short = title.replace(/\s*[\[(〈<].*$/, '').trim() || title;
+  const band = h('div', { class: 'tk2-band' });
+  if (cover && cover !== tk) { const bg = imgEl(cover, ''); bg.className = 'bg'; band.append(bg); }
+  band.append(h('span', { class: 'tk2-logo l' }, short), h('span', { class: 'tk2-logo r' }, G[t.genre].en));
+  const body = h('div', { class: 'tk2-body' });
+  if (cover && cover !== tk) { const bp = imgEl(cover, ''); bp.className = 'bgp'; body.append(bp); }
+  else body.append(h('span', { class: 'wm', 'aria-hidden': 'true' }, short));
+  const cast = castLine(t);
+  const longDate = p ? `${p.y}년 ${p.mo}월 ${p.d}일(${p.w})${t.time ? ' ' + t.time : ''}` : '날짜 없음';
+  body.append(
+    h('div', { class: 'tk2-stub' },
+      h('span', { class: 'v' }, (t.vendor || '').replace(/\(.*\)/, '') || G[t.genre].name),
+      h('span', { class: 'd' }, p ? `${p.y}.${pad(p.mo)}.${pad(p.d)}` : '—', h('br'), h('small', { style: 'font:500 12.5px var(--sans);color:var(--ink2)' }, fmtTime(t.time))),
+      t.seat ? h('span', { class: 's' }, t.seat.replace(/^[A-Z가-힣]{1,4}석\s*/, '').slice(0, 18) || t.seat) : null),
+    h('div', { class: 'tk2-info' },
+      h('div', { class: 'tk2-row' }, icon('cal'), h('span', null, longDate)),
+      h('div', { class: 'tk2-row' + (t.venue ? '' : ' muted') }, icon('pin'), h('span', null, t.venue || '공연장을 입력해 주세요')),
+      t.genre === 'exhibit' ? null : h('div', { class: 'tk2-row' + (t.seat ? '' : ' muted') }, icon('seat'), h('span', null, t.seat || '좌석을 입력해 주세요')),
+      h('div', { class: 'tk2-row' + (cast ? '' : ' muted') }, icon('ppl'), h('span', null, cast || (t.genre === 'exhibit' ? '작가를 입력해 주세요' : '출연진을 입력해 주세요'))),
+      h('div', { class: 'tk2-tags' }, kicker(t, vm), stars(t.rating))));
+  return h('article', null, h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
+    h('div', { class: 'tk2', 'data-g': t.genre, style: gv(t.genre) }, band, body)));
 }
 function listRow(t, vm) {
   const p = dparts(t.date), v = vm.get(t.id);
@@ -759,7 +900,7 @@ function listRow(t, vm) {
     h('span', { class: 'r-body' }, h('span', { class: 'r-g' }, G[t.genre].name + (v ? ' · ' + visitLabel(v.n) : '')), h('span', { class: 'r-t' }, t.title || '제목 없음', t._sample ? h('span', { class: 'badge ex', style: 'margin-left:6px;font-family:var(--sans)' }, '예시') : null), h('span', { class: 'r-v' }, t.venue)),
     h('span', { class: 'r-right' }, isUpcoming(t) ? h('span', { class: 'badge soon' }, dday(t)) : (t.rating ? h('span', { class: 'stars' }, '★'.repeat(t.rating)) : h('span', { style: 'color:var(--mute)' }, '—'))));
 }
-function resetFilters() { Object.assign(ui, { status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }); $('#f-q').value = ''; render(); }
+function resetFilters() { Object.assign(ui, { status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }); $('#f-q').value = ''; $('#qrow').hidden = true; $('#btn-search').setAttribute('aria-pressed', 'false'); render(); }
 
 /* ───────── 오버레이 ───────── */
 let lastFocus = null;
@@ -1882,13 +2023,18 @@ function openSettings() {
 }
 
 /* ───────── 연결 ───────── */
-$('#view-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.view = b.dataset.v; lsSet(KEY.ui, { view: ui.view }); render(); });
+$('#view-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.view = b.dataset.v; lsSet(KEY.ui, { view: ui.view, tmode: ui.tmode }); render(); });
 $('#status-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.status = b.dataset.s; render(); });
 $('#f-year').addEventListener('change', e => { ui.year = e.target.value; render(); });
 $('#f-venue').addEventListener('change', e => { ui.venue = e.target.value; render(); });
 $('#f-rating').addEventListener('change', e => { ui.rating = e.target.value; render(); });
 let qT = null; $('#f-q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { ui.q = e.target.value; renderFilters(); renderContent(); }, 160); });
 $('#f-reset').addEventListener('click', resetFilters);
+$('#btn-filter').addEventListener('click', () => { const pnl = $('#fpanel'); pnl.hidden = !pnl.hidden; $('#btn-filter').setAttribute('aria-expanded', String(!pnl.hidden)); });
+$('#btn-search').addEventListener('click', () => {
+  const row = $('#qrow'), on = row.hidden; row.hidden = !on; $('#btn-search').setAttribute('aria-pressed', String(on));
+  if (on) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#f-q').focus(); } else if (ui.q) { ui.q = ''; $('#f-q').value = ''; renderFilters(); renderContent(); }
+});
 $('#fab').addEventListener('click', () => openEditor(null));
 $('#sample-add').addEventListener('click', () => openEditor(null));
 $('#btn-settings').addEventListener('click', openSettings);
