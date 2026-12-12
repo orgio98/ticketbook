@@ -373,7 +373,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 l';
+const APP_VERSION = '2026-12-12 m';
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -1433,7 +1434,7 @@ function openEditor(src, genreHint) {
     try {
       const big = await shrink(f, 2600, 0.92);
       scanPhoto.textContent = ''; scanPhoto.hidden = false;
-      scanPhoto.append(h('img', { src: URL.createObjectURL(big.blob), alt: '고른 티켓 사진' }), h('p', null, '사진 속 글자를 길게 누른 뒤 "모두 선택 → 복사"하고 "복사한 글 붙여넣기"를 누르면 아이폰 인식 결과로 다시 채워요.'));
+      scanPhoto.append(h('img', { src: URL.createObjectURL(big.blob), alt: '고른 티켓 사진' }), h('p', null, IS_ANDROID ? '갤러리의 텍스트 추출(T)로 이 사진의 글자를 복사한 뒤 "복사한 글 붙여넣기"를 누르면 더 정확하게 다시 채워요.' : '사진 속 글자를 길게 누른 뒤 "모두 선택 → 복사"하고 "복사한 글 붙여넣기"를 누르면 아이폰 인식 결과로 다시 채워요.'));
       await addImages('ticket', [f]);
       await ocrFromBlob(big.blob);
     } catch { autoSt.textContent = '이 사진을 열 수 없어요. 다른 형식(JPG, PNG)으로 다시 시도해 주세요.'; }
@@ -1557,7 +1558,10 @@ function openEditor(src, genreHint) {
   }
   const scanHelp = h('div', { class: 'scan-help', hidden: true },
     h('b', null, '사진에서 티켓 글자 복사하는 법'),
-    h('ol', null,
+    IS_ANDROID ? h('ol', null,
+      h('li', null, '갤러리에서 티켓 사진을 열고 오른쪽 아래 노란 ', h('b', null, '"T" 아이콘(텍스트 추출)'), '을 누르세요. 안 보이면 사진을 조금 확대해 보세요.'),
+      h('li', null, '글자를 길게 누른 뒤 ', h('b', null, '"모두 선택" → "복사"'), '를 누르세요.'),
+      h('li', null, '여기로 돌아와 ', h('b', null, '"복사한 글 붙여넣기"'), '를 누르면 바로 채워져요.')) : h('ol', null,
       h('li', null, '사진 앱에서 티켓 사진을 열고 오른쪽 아래 ', h('b', null, '라이브 텍스트 버튼'), '을 누르세요.'),
       h('li', null, '글자를 길게 누른 뒤 ', h('b', null, '"모두 선택" → "복사"'), '를 누르세요.'),
       h('li', null, '여기로 돌아와 ', h('b', null, '"복사한 글 붙여넣기"'), '를 누르면 바로 채워져요.')));
@@ -1573,7 +1577,7 @@ function openEditor(src, genreHint) {
   const pasteClip = async () => {
     try {
       const txt = (await navigator.clipboard.readText()).trim();
-      if (!txt) { autoSt.textContent = '복사한 글이 없어요. 사진 앱에서 "모두 선택 → 복사"를 먼저 해 주세요.'; scanHelp.hidden = false; return; }
+      if (!txt) { autoSt.textContent = IS_ANDROID ? '복사한 글이 없어요. 갤러리의 텍스트 추출(T)로 "모두 선택 → 복사"를 먼저 해 주세요.' : '복사한 글이 없어요. 사진 앱에서 "모두 선택 → 복사"를 먼저 해 주세요.'; scanHelp.hidden = false; return; }
       paste.hidden = false; pasteGo.hidden = false;
       paste.value = (paste.value.trim() ? paste.value.trim() + '\n' : '') + txt; lastAutoText = paste.value.trim();
       runParse(paste.value, '복사한 글'); if (F.title.value || F.venue.value) kopisFind();
@@ -1583,7 +1587,7 @@ function openEditor(src, genreHint) {
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
     h('p', null, '공연명(또는 날짜와 공연장)을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
-    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법: 사진 앱에서 티켓 글자를 "모두 선택 → 복사"한 뒤 "복사한 글 붙여넣기"를 누르세요. ', h('button', { type: 'button', class: 'linkbtn', style: 'padding:0;font-size:12.5px', onclick: () => { scanHelp.hidden = !scanHelp.hidden; } }, '복사하는 법 보기')),
+    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, (IS_ANDROID ? '가장 정확한 방법: 갤러리의 텍스트 추출(T)로 티켓 글자를 "모두 선택 → 복사"한 뒤 "복사한 글 붙여넣기"를 누르세요. ' : '가장 정확한 방법: 사진 앱에서 티켓 글자를 "모두 선택 → 복사"한 뒤 "복사한 글 붙여넣기"를 누르세요. '), h('button', { type: 'button', class: 'linkbtn', style: 'padding:0;font-size:12.5px', onclick: () => { scanHelp.hidden = !scanHelp.hidden; } }, '복사하는 법 보기')),
     h('div', { class: 'auto-btns' },
       h('button', { type: 'button', class: 'btn solid', onclick: pasteClip }, '복사한 글 붙여넣기'),
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
@@ -1810,7 +1814,7 @@ function openSettings() {
         h('p', null, '기록 전체를 JSON 파일로 내려받거나, 백업 파일을 불러와 합칠 수 있어요. 사진은 저장소에 그대로 남아 있어요.'),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', onclick: exportJSON }, 'JSON으로 내보내기'), h('button', { class: 'btn ghost', type: 'button', onclick: () => fileIn.click() }, 'JSON 불러오기'), fileIn))),
     h('section', { class: 'e-sec' }, h('h2', null, '홈 화면에 추가', h('span', { class: 'en' }, 'Install')),
-      h('div', { class: 'set' }, h('p', null, '사파리에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 열려요.'), h('p', { style: 'color:var(--mute);font-size:13px' }, '앱 버전 ' + APP_VERSION)))));
+      h('div', { class: 'set' }, h('p', null, IS_ANDROID ? '크롬은 오른쪽 위 ⋮ → "홈 화면에 추가"(또는 "앱 설치"), 삼성 인터넷은 아래 ≡ → "현재 페이지 추가" → "홈 화면"을 누르면 앱처럼 열려요.' : '사파리에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 열려요.'), h('p', { style: 'color:var(--mute);font-size:13px' }, '앱 버전 ' + APP_VERSION)))));
   openOv('#ov-settings');
 }
 
