@@ -839,28 +839,56 @@ function lightbox(refs, i) {
 
 /* ───────── 자동 인식 ───────── */
 const VENUES = ['예술의전당 콘서트홀', '예술의전당 오페라극장', '예술의전당 IBK챔버홀', '예술의전당 IBK기업은행챔버홀', '예술의전당 리사이틀홀', '예술의전당 CJ토월극장', '예술의전당 자유소극장', '예술의전당 한가람미술관', '예술의전당 한가람디자인미술관', '롯데콘서트홀', '세종문화회관 대극장', '세종문화회관 체임버홀', '세종문화회관 M씨어터', '세종문화회관 S씨어터', '블루스퀘어 신한카드홀', '블루스퀘어 마스터카드홀', '샤롯데씨어터', '충무아트센터 대극장', '충무아트센터 중극장 블랙', '디큐브 링크아트센터', 'LG아트센터 서울', '코엑스 신한카드 아티움', '국립극장 해오름극장', '국립극장 달오름극장', '국립정동극장', '명동예술극장', '아르코예술극장', '대학로예술극장', '두산아트센터', '홍익대 대학로 아트센터', '드림아트센터', '광림아트센터', '유니버설아트센터', '국립현대미술관 서울', '국립현대미술관 과천', '국립중앙박물관', '리움미술관', '서울시립미술관', '대림미술관', '그라운드시소', '마이아트뮤지엄', '부천아트센터', '통영국제음악당', '아트센터인천', '고양아람누리', '성남아트센터', '부산문화회관', '대구콘서트하우스', '롯데월드타워', '예술의전당', '세종문화회관', '블루스퀘어', '국립극장'];
-const VENDOR_RX = [[/NOL|인터파크|interpark/i, 'NOL 티켓(인터파크)'], [/예스\s*24|yes\s*24/i, '예스24'], [/티켓\s*링크|ticketlink/i, '티켓링크'], [/멜론\s*티켓|melon/i, '멜론티켓'], [/네이버\s*예약|naver/i, '네이버 예약'], [/세종문화티켓/, '세종문화티켓'], [/sac\s*ticket|예술의전당\s*(?:홈페이지|예매)/i, '예술의전당']];
+const VENDOR_RX = [[/NOL|인터파크|interpark/i, 'NOL 티켓(인터파크)'], [/예스\s*24|yes\s*24/i, '예스24'], [/티켓\s*링크|ticketlink/i, '티켓링크'], [/멜론\s*티켓|melon/i, '멜론티켓'], [/네이버\s*예약|naver/i, '네이버 예약'], [/세종문화티켓/, '세종문화티켓'], [/sac\s*(?:ticket|pass)|싹패스|예술의전당\s*(?:홈페이지|예매)/i, '예술의전당']];
 const strip = s => s.replace(/\s/g, '');
 // OCR이 자주 틀리는 글자를 문맥에 맞게 바로잡기
 function fixOCR(raw) {
   let t = (raw || '').replace(/\r/g, '')
-    .replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .replace(/[\u00a0\t ]+/g, ' ');
+    .replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[ \t ]+/g, ' ').replace(/[〈《]/g, '〈').replace(/[〉》]/g, '〉');
   // 숫자 덩어리 속 O→0, l·I·|→1
   t = t.replace(/[0-9OoIl|][0-9OoIl|,.:\/-]*[0-9OoIl|]/g, m => {
     const digits = (m.match(/\d/g) || []).length, letters = (m.match(/[OoIl|]/g) || []).length;
     return digits >= 2 && digits >= letters * 2 ? m.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1') : m;
   });
-  // 좌석 등급의 '석'이 M, AM, ㅁ 등으로 읽히는 경우
-  t = t.replace(/\b(VIP|OP|SR|R|S|A|B|C)\s?(?:AM|M|ㅁ|4|억|섹|식|삭|쎡)(?=\s|$|\d|[,·ㆍ])/g, '$1석');
+  t = t.replace(/(\d{1,3}(?:,\d{3})+)[82](?![\d,])/g, '$1원');               // 40,0008 → 40,000원
+  t = t.replace(/(\d{1,2})\s?[승증충](?=\s|$|[A-Z\d])/gm, '$1층');            // 1승 → 1층
+  t = t.replace(/(^|\s)8(?=\s?(?:블록|구역))/gm, '$1B');                      // 8블록 → B블록
+  t = t.replace(/\b(VIP|OP|SR|R|S|A|B|C)\s?(?:AM|M|ㅁ|4|억|섹|식|삭|쎡|A)(?=\s|$|\d|[,·ㆍ])/g, '$1석');
   t = t.replace(/(^|[\s:])([580])석/gm, (m, p1, d) => p1 + { 5: 'S', 8: 'B', 0: 'O' }[d] + '석');
+  t = t.replace(/\b([A-Z])\s석/g, '$1석');
   t = t.replace(/(^|[\s:])[ㄱ-ㅎㅏ-ㅣ]석\s*/gm, '$1');
-  // '열'이 E로 읽히는 경우 (B열 7번 → BE 7번)
   t = t.replace(/(\b[A-Z]|\d)\s?E(?=\s*\d{1,3}\s*번)/g, '$1열');
+  t = t.replace(/(\d{1,3})\s?%(?=\s*\d{1,3}\s*번)/g, '$1열');
   return t;
 }
-const TITLE_SKIP = /(20\d{2}\s*[.\-\/년])|\d+\s*원|좌석|예매|티켓|ticket|www\.|http|@|번호|일시|장소|매수|취소|결제|수수료|고객|안내|입장|확인|바코드|QR|\d+\s*열\s*\d+\s*번|\d+\s*층|관람완료|관람예정|사용완료|예매완료|공유|POSTER|모바일|상세|유의사항|NOL|YES\s*24|interpark|티켓링크|멜론|^\d{1,2}:\d{2}|^[^가-힣A-Za-z0-9]+$/i;
-const looksClean = l => { const ok = (l.match(/[가-힣A-Za-z0-9\s〈〉<>《》「」『』\[\]()'":·.,!?&+\-]/g) || []).length; return ok / l.length >= 0.85 && /[가-힣]{2}|[A-Za-z]{3}/.test(l); };
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const L = (...words) => new RegExp('(' + words.map(w => w.split(' ').map(part => part.split('').map(esc).join('\\s*')).join('\\s*')).join('|') + ')');
+const TITLE_SKIP = /(20\d{2}\s*[.\-\/년])|\d+\s*원|좌\s*석|예\s*매|티켓|ticket|www\.|http|@|번호|일시|장소|매수|취소|결제|수수료|고객|안내|입\s*장|확인|바코드|QR|\d+\s*열\s*\d+\s*번|\d+\s*층|관람완료|관람예정|사용완료|예매완료|관람가|공유|POSTER|모바일|상세|유의사항|NOL|YES\s*24|interpark|티켓링크|멜론|주최|주관|제작|후원|문의|^\d{1,2}:\d{2}|^[^가-힣A-Za-z0-9]+$/i;
+const looksClean = l => { const ok = (l.match(/[가-힣A-Za-z0-9\s〈〉<>「」『』\[\]()'":·.,!?&+\-]/g) || []).length; return ok / l.length >= 0.85 && /[가-힣]{2}|[A-Za-z]{3}/.test(l); };
+const GENRE_WORD = /^(뮤지컬|연극|오페라|발레|무용|전시|콘서트)?\s*$/;
+function cleanTitle(t) {
+  t = t.replace(/[<«]/g, '〈').replace(/[>»]/g, '〉').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^(.*?)\s*[〈「『\[]([^〉」』\]]+)[〉」』\]]?\s*$/);
+  if (m) return GENRE_WORD.test(m[1]) ? m[2].trim() : `${m[1].trim()} 〈${m[2].trim()}〉`;
+  return t.replace(/^\s*(뮤지컬|연극|전시)\s+/, '').trim();
+}
+function cleanSeat(seat) {
+  if (!seat) return '';
+  let s = seat.replace(/^[\s:：|\-]+/, '').replace(/\s+/g, ' ').trim();
+  const end = s.match(/^(.*?\d{1,3}\s*(?:번|H|번호)?)(?=\s|$)(?!.*\d\s*(?:번|H)\b)/);
+  s = s.replace(/(\d{1,3})\s*번.*$/, '$1번');
+  const hasRow = /\d{1,3}\s*열|[A-Z]열/.test(s);
+  const parts = s.split(' ').map((tk, i, arr) => {
+    if (/석|층|열|번|구역|블록|회차/.test(tk)) return tk;
+    if (/^\d{1,3}[H]$/.test(tk) && i === arr.length - 1) return tk.slice(0, -1) + '번';
+    if (/^[A-Z]([^\s\d가-힣]{1,2})?$/.test(tk) && i > 0 && i < arr.length - 1) return tk[0] + (hasRow ? '블록' : '열');
+    return tk;
+  });
+  s = parts.join(' ').replace(/\s*[^\s가-힣A-Za-z0-9·]+$/, '').trim();
+  void end;
+  return s.length > 40 ? '' : s;
+}
 function parseTicket(raw, hints) {
   const text = fixOCR(raw);
   const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
@@ -874,7 +902,7 @@ function parseTicket(raw, hints) {
     return '';
   };
   // 날짜·시간
-  const dtSrc = lab(/(관람\s*일시|공연\s*일시|관람\s*일자|공연\s*일자|관람일|공연일|일시|날짜|이용\s*일)/) || text;
+  const dtSrc = lab(L('관람 일시', '공연 일시', '관람 일자', '공연 일자', '관람일', '공연일', '일시', '날짜', '이용 일')) || text;
   const pd = s => {
     let m = s.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
     if (m) return { d: `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`, rest: s.slice(m.index + m[0].length) };
@@ -884,69 +912,105 @@ function parseTicket(raw, hints) {
     if (m) return { d: `${new Date().getFullYear()}-${pad(+m[1])}-${pad(+m[2])}`, rest: s.slice(m.index + m[0].length) };
     return null;
   };
-  let dd = pd(dtSrc) || pd(text);
+  // 예매일자·발권일 줄은 관람일이 아님
+  const dateLines = lines.filter(l => !/예\s*매\s*일|발\s*권|결\s*제\s*일|취소/.test(l));
+  let dd = pd(dtSrc);
+  if (!dd) for (const l of dateLines) { dd = pd(l); if (dd) break; }
   if (dd && dparts(dd.d) && dparts(dd.d).mo <= 12) out.date = dd.d;
   const pt = s => {
-    let m = s.match(/(오전|오후|AM|PM)?\s*(\d{1,2})\s*:\s*(\d{2})/i);
+    let m = s.match(/(오전|오후|AM|PM)?\s*([01]?\d|2[0-3])\s*:\s*([0-5]\d)/i);
     if (!m) m = s.match(/(오전|오후)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분)?/);
     if (!m) return null;
     let H = +m[2]; const M = +(m[3] || 0); const ap = (m[1] || '').toUpperCase();
     if ((ap === '오후' || ap === 'PM') && H < 12) H += 12; if ((ap === '오전' || ap === 'AM') && H === 12) H = 0;
     return H <= 23 && M <= 59 ? `${pad(H)}:${pad(M)}` : null;
   };
-  const tm = (dd && pt(dd.rest)) || pt(lab(/(관람\s*시간|공연\s*시간|시작\s*시간|입장\s*시간|회차\s*시간)/));
+  let tm = dd && pt(dd.rest);
+  if (!tm) tm = pt(lab(L('관람 시간', '공연 시간', '시작 시간', '입장 시간', '회차 시간')));
+  if (!tm && out.date) { const d0 = out.date.replace(/-/g, ''); for (const l of dateLines) { if (strip(l).replace(/[.\-\/]/g, '').includes(d0)) { tm = pt(l.replace(/20\d{2}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}/, '')); if (tm) break; } } }
   if (tm) out.time = tm;
   // 가격
-  const toNum = s => { const m = (s || '').match(/(\d{1,3}(?:,\d{3})+|\d{4,7})\s*원?/); return m ? +m[1].replace(/,/g, '') : 0; };
-  const toNum2 = s => { const m = (s || '').match(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원?/); return m ? +m[1].replace(/[,.]/g, '') : 0; };
-  let price = toNum2(lab(/(티켓\s*금액|티켓\s*가격|정가|판매\s*가|가격|좌석\s*가격)/)) || toNum2(lab(/(결제\s*금액|총\s*금액|금액)/));
-  const qty = +((text.match(/매수\s*[:：]?\s*(\d{1,2})\s*매/) || text.match(/(\d{1,2})\s*매(?![가-힣])/) || [])[1] || 1);
+  const toNum = s => { const m = (s || '').match(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원?/); return m ? +m[1].replace(/[,.]/g, '') : 0; };
+  let price = toNum(lab(L('티켓 금액', '티켓 가격', '정가', '판매 가', '가격', '좌석 가격'))) || toNum(lab(L('결제 금액', '총 금액', '금액')));
+  const qty = +((text.match(/매\s*수\s*[:：]?\s*(\d{1,2})\s*매/) || text.match(/총\s*(\d{1,2})\s*매/) || [])[1] || 1);
   if (price && qty > 1 && price % qty === 0) price = price / qty;
-  if (!price) { const all = [...text.matchAll(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원/g)].map(m => +m[1].replace(/[,.]/g, '')).filter(n => n >= 1000 && n <= 2000000); if (all.length) price = all[0]; }
+  if (!price) {
+    const pick = re => [...text.matchAll(re)].map(m => +m[1].replace(/[,.]/g, '')).filter(n => n >= 1000 && n <= 2000000);
+    const withWon = pick(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원/g), bare = pick(/(?:^|\s)(\d{1,3}(?:,\d{3})+)(?=\s|$)/gm);
+    const cand = withWon.length ? withWon : bare;
+    if (cand.length) { const cnt = {}; cand.forEach(n => cnt[n] = (cnt[n] || 0) + 1); price = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || cand.indexOf(+a) - cand.indexOf(+b))[0]; }
+  }
   if (price >= 1000 && price <= 2000000) out.price = price;
   // 좌석·회차
-  let seat = lab(/(좌석\s*정보|좌석\s*번호|좌석)/);
-  if (seat && (/(20\d{2}[.\-\/년])|원$/.test(seat) || seat.length > 40)) seat = '';
-  if (!seat) {
-    const ln = lines.find(l => /\d+\s*번/.test(l) && /층|열|구역|블록|석/.test(l) && !/예매|번호|매수|발권/.test(l));
-    if (ln) { const m = ln.match(/([A-Z가-힣]{1,4}석|\d+\s*층|[A-Z가-힣0-9]{1,3}\s*(?:구역|블록)|[A-Z가-힣]?\d{0,3}\s*열)/); if (m) seat = ln.slice(m.index).replace(/(\d+\s*번).*$/, '$1'); }
+  let seat = cleanSeat(lab(L('좌석 정보', '좌석 번호', '좌석')));
+  if (seat && (/(20\d{2}[.\-\/년])/.test(seat) || !/\d/.test(seat))) seat = '';
+  const seatScore = l => (/\d{1,2}\s*층/.test(l) ? 1 : 0) + (/(구역|블록)/.test(l) ? 1 : 0) + (/\d{1,3}\s*열|[A-Z]\s*열/.test(l) ? 1 : 0) + (/\d{1,3}\s*번/.test(l) ? 1 : 0);
+  if (!seat || seatScore(seat) < 2) {
+    const best = lines.filter(l => /\d{1,3}\s*번|\d{1,3}H\b/.test(l) && !/예\s*매|번호|매수|발권|문의|\d{3,}-\d{3,}/.test(l))
+      .map(l => { const m = l.match(/([A-Z가-힣]{1,4}석|\d{1,2}\s*층|[A-Z가-힣0-9]{1,3}\s*(?:구역|블록)|[A-Z가-힣]?\d{0,3}\s*열)/); return m ? cleanSeat(l.slice(m.index)) : ''; })
+      .filter(Boolean).sort((a, b) => seatScore(b) - seatScore(a))[0];
+    if (best && seatScore(best) > seatScore(seat || '')) seat = best;
   }
-  if (!seat) { const m = text.match(/([가-힣A-Z]{1,4}석)?\s*(\d{1,2}\s*층)?\s*([A-Z가-힣0-9]{1,3}\s*구역)?\s*([A-Z가-힣]?\d{0,3}\s*열)\s*(\d{1,3}\s*번)/); if (m) seat = m[0].trim(); }
-  if (!seat) { const m = text.match(/([A-Z가-힣]{1,4}석)\s/); if (m) seat = m[1]; }
+  // 흩어져 읽힌 좌석 조각(등급·층·블록·열·번)을 모아 다시 조립
+  {
+    const seatLines = lines.filter(l => !/예\s*매|번호|발권|문의|입\s*장|gate|\d{4,}/i.test(l)).map(l => cleanSeat(l) || l);
+    const vote = (re, f) => { const c = {}; for (const l of seatLines) for (const m of l.matchAll(re)) { const v = f(m); if (v) c[v] = (c[v] || 0) + 1; } return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };
+    const comp = {
+      grade: vote(/(?:^|\s)(VIP|OP|SR|R|S|A|B|C)석(?=\s|$|\d)/gm, m => m[1] + '석'),
+      floor: vote(/(?:^|\s)(\d{1,2})\s*층(?=\s|$|[A-Z])/gm, m => m[1] + '층'),
+      block: vote(/(?:^|\s)([A-Z0-9]{1,2})\s*(블록|구역)/gm, m => m[1] + m[2]),
+      row: vote(/(?:^|\s)(\d{1,3}|[A-Z]{1,2})\s*열(?=\s|$|\d)/gm, m => m[1] + '열') || vote(/^([A-Z])[<>|!.,;:'"]?[a-z]?$/gm, m => m[1] + '열'),
+      num: vote(/(?:^|\s)(\d{1,3})\s*번(?=\s|$)/gm, m => m[1] + '번')
+    };
+    const composed = [comp.grade, comp.floor, comp.block, comp.row, comp.num].filter(Boolean).join(' ');
+    const n = x => (x.match(/석|층|블록|구역|열|번/g) || []).length;
+    if (comp.num && n(composed) > n(seat || '')) seat = composed;
+    if (seat && !/석/.test(seat) && comp.grade) seat = `${comp.grade} ${seat}`;
+  }
+  if (!seat) { const m = text.match(/(?:^|\s)([A-Z가-힣]{1,4}석)(?=\s|$)/m); if (m) seat = m[1]; }
   const hoe = text.match(/(\d{1,3})\s*회차/);
   if (hoe && !(seat || '').includes('회차')) seat = seat ? `${seat} · ${hoe[1]}회차` : `${hoe[1]}회차`;
   if (seat) { const first = seat.split(/\s*[·ㆍ,]\s*(?=\d+\s*층|[A-Z가-힣]{1,4}석)/)[0]; out.seat = first.replace(/\s+/g, ' ').trim(); }
   // 예매처
   for (const [re, name] of VENDOR_RX) if (re.test(text)) { out.vendor = name; break; }
   // 공연장
-  let venue = lab(/(공연\s*장소|관람\s*장소|공연장|전시장|장소)/);
+  let venue = lab(L('공연 장소', '관람 장소', '공연장', '전시장', '장소'));
   const flat = strip(text);
-  if (!venue || venue.length > 40) {
+  if (!venue || venue.length > 40 || !/[가-힣]{2}/.test(venue)) {
     venue = '';
     for (const v of VENUES) if (flat.includes(strip(v))) { venue = v; break; }
   }
   if (venue) out.venue = venue.replace(/\s*\(.*$/, '').trim();
   // 제목
-  let title = lab(/(공연명|상품명|전시명|작품명|공연\s*제목|예매\s*상품|전시\s*제목)/);
-  const okTitle = l => l && l.length >= 2 && l.length <= 40 && looksClean(l) && !TITLE_SKIP.test(l) && !VENUES.some(v => strip(v) === strip(l)) && strip(l) !== strip(out.venue || '');
+  let title = lab(L('공연명', '상품명', '전시명', '작품명', '공연 제목', '예매 상품', '전시 제목'));
+  const okTitle = l => l && l.length >= 2 && l.length <= 50 && looksClean(l) && !TITLE_SKIP.test(l) && !VENUES.some(v => strip(v) === strip(l)) && strip(l) !== strip(out.venue || '');
+  if (!title) {
+    // 〈 〉로 감싼 작품명이 있는 줄이 가장 확실한 신호 (여러 번 읽혔으면 확신도가 높은 쪽)
+    const src = hints && hints.lines && hints.lines.length ? hints.lines.map(x => ({ t: fixOCR(x.text).trim(), c: x.conf || 0 })) : lines.map(t => ({ t, c: 50 }));
+    const br = src.filter(x => /[〈<「『\[][^〉>」』\]]{2,}[〉>」』\]]/.test(x.t) && okTitle(x.t.replace(/[〈〉<>]/g, ' ')))
+      .sort((a, b) => b.c - a.c || b.t.length - a.t.length);
+    if (br.length) title = br[0].t;
+  }
   if (!title && hints && hints.lines && hints.lines.length) {
-    // 사진에서는 글자가 가장 큰 줄이 보통 공연명
     const cand = hints.lines.map((ln, i) => ({ t: fixOCR(ln.text).trim(), h: ln.h || 0, c: ln.conf == null ? 90 : ln.conf, i })).filter(x => okTitle(x.t) && x.c >= 45);
-    const bonus = x => /뮤지컬|연극|〈|《|「|\[|<|교향|협주|리사이틀|콘서트|특별전|展/.test(x.t) ? 1.15 : 1;
-    cand.sort((a, b) => (b.h * bonus(b)) - (a.h * bonus(a)) || a.i - b.i);
+    const bonus = x => /뮤지컬|연극|〈|「|\[|교향|협주|리사이틀|콘서트|연주회|특별전|展/.test(x.t) ? 1.15 : 1;
+    const sc = x => x.h * bonus(x) * (0.6 + 0.4 * x.c / 100) + x.t.length * 0.05;
+    cand.sort((a, b) => sc(b) - sc(a) || a.i - b.i);
     if (cand.length) title = cand[0].t;
   }
   if (!title) title = lines.find(okTitle) || '';
   if (title) {
-    const inner = title.match(/[〈<《「『\[]([^〉>》」』\]]+)[〉>》」』\]]/);
-    out.title = (inner ? inner[1] : title).replace(/^\s*(뮤지컬|연극|전시)\s+/, '').replace(/^[\[(]?[^\])]*[\])]\s*/, m => /티켓|예매/.test(m) ? '' : m).trim();
+    // 앞 글자가 잘려 읽힌 경우, 다른 줄에서 같은 시작부를 찾아 보충 (울시립… → 서울시립…)
+    const st = strip(title), head = st.slice(0, 5);
+    if (head.length >= 4) for (const l of lines) { const sl = strip(l), i = sl.indexOf(head); if (i > 0 && i <= 2 && /^[가-힣]+$/.test(sl.slice(0, i))) { title = sl.slice(0, i) + title; break; } }
+    out.title = cleanTitle(title);
   }
   // 장르
   const all = text + ' ' + (out.venue || '');
   if (/뮤지컬|musical/i.test(all) || /샤롯데|블루스퀘어|디큐브|충무아트센터 대극장|드림아트센터/.test(all)) out.genre = 'musical';
   else if (/연극|낭독극/.test(all)) out.genre = 'play';
   else if (/전시|특별전|기획전|展|미술관|박물관|갤러리|도슨트|exhibition/i.test(all)) out.genre = 'exhibit';
-  else if (/교향곡|협주곡|소나타|리사이틀|필하모닉|오케스트라|교향악단|심포니|콘체르토|실내악|체임버|챔버|콘서트홀|음악당|지휘|피아노|바이올린|첼로/i.test(all)) out.genre = 'classical';
+  else if (/교향곡|협주곡|소나타|리사이틀|필하모닉|오케스트라|교향악단|심포니|콘체르토|실내악|체임버|챔버|연주회|콘서트홀|음악당|지휘|피아노|바이올린|첼로/i.test(all)) out.genre = 'classical';
   return out;
 }
 let tessP = null;
@@ -955,29 +1019,41 @@ function loadTess() {
   if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = res; s.onerror = () => { tessP = null; rej(new Error('load')); }; document.head.append(s); });
   return tessP;
 }
-// 인식 전 손질: 아주 작은 이미지만 키운다 (대비 조정은 한글 인식을 오히려 떨어뜨려서 하지 않음)
+// 두 번째 읽기용: 흑백으로 바꾸고 2배 가까이 키워 작은 글씨·흩어진 글씨를 읽기 쉽게
 async function prepForOCR(blob) {
   const im = await loadImage(blob);
   const w0 = im.naturalWidth, h0 = im.naturalHeight, long = Math.max(w0, h0);
-  if (long >= 1000) return blob;
-  const s = 1600 / long, c = document.createElement('canvas'); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
-  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+  const sc = Math.max(1, Math.min(2, 3000 / long));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * sc); c.height = Math.round(h0 * sc);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'grayscale(1)'; x.drawImage(im, 0, 0, c.width, c.height);
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
 async function ocr(blob, onProg) {
   onProg('글자 인식 엔진을 불러오는 중… (처음 한 번은 10~20초)');
   await loadTess();
-  let input = blob; try { input = (await prepForOCR(blob)) || blob; } catch { /* 원본으로 */ }
-  const w = await window.Tesseract.createWorker(['kor', 'eng'], 1, { logger: m => { if (m.status === 'recognizing text') onProg('티켓 글자를 읽는 중… ' + Math.round(m.progress * 100) + '%'); } });
-  try {
-    await w.setParameters({ preserve_interword_spaces: '1' });
-    const { data } = await w.recognize(input, {}, { text: true, blocks: true });
-    const lines = [];
+  let pass = 1;
+  const w = await window.Tesseract.createWorker(['kor', 'eng'], 1, { logger: m => { if (m.status === 'recognizing text') onProg(`티켓 글자를 읽는 중… (${pass}/2) ` + Math.round(m.progress * 100) + '%'); } });
+  const lines = [];
+  const collect = data => {
     for (const b of (data.blocks || [])) for (const p of (b.paragraphs || [])) for (const l of (p.lines || [])) {
       const hs = (l.words || []).map(wd => wd.bbox.y1 - wd.bbox.y0).sort((a, b) => a - b);
       lines.push({ text: l.text.trim(), h: hs.length ? hs[Math.floor(hs.length / 2)] : (l.bbox.y1 - l.bbox.y0), conf: l.confidence });
     }
-    return { text: data.text || '', lines };
+  };
+  try {
+    // 1차: 원본, 자동 배치 / 2차: 흑백 확대, 흩어진 글자 찾기
+    await w.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '3' });
+    const r1 = await w.recognize(blob, {}, { text: true, blocks: true }); collect(r1.data);
+    let t2 = '';
+    try {
+      pass = 2;
+      const big = await prepForOCR(blob);
+      await w.setParameters({ tessedit_pageseg_mode: '11' });
+      const r2 = await w.recognize(big, {}, { text: true, blocks: true });
+      const k = lines.length; collect(r2.data); for (let i = k; i < lines.length; i++) lines[i].h /= 2;
+      t2 = r2.data.text || '';
+    } catch { /* 1차 결과만 사용 */ }
+    return { text: (r1.data.text || '') + '\n' + t2, lines };
   } finally { w.terminate(); }
 }
 
@@ -1077,6 +1153,36 @@ function loadMyData() {
   }).catch(() => { myDataP = null; return { list: [], casts: [], ok: false, counts: {} }; });
   return myDataP;
 }
+const ARCH_BASE = /github\.io$/.test(location.hostname) ? new URL('archive/', location.href).href : 'https://orgio98.github.io/ticketbook/archive/';
+const archCache = new Map();
+function loadArchive(ym) {
+  if (!archCache.has(ym)) archCache.set(ym, (async () => {
+    try {
+      const r = await fetch(ARCH_BASE + ym + '.json', { cache: 'no-cache' });
+      if (!r.ok) return [];
+      const j = await r.json();
+      return (j.shows || []).map(x => ({ src: 'mine', id: x.id, title: x.title || '', from: x.from || '', to: x.to || x.from || '', venue: x.venue || '', poster: x.poster || '', cast: x.cast || '', crew: x.crew || '', price: x.price || '', times: x.times || '', genre: x.genre || '' }));
+    } catch { archCache.delete(ym); return []; }
+  })());
+  return archCache.get(ym);
+}
+async function archiveInfo() { try { const r = await fetch(ARCH_BASE + '_state.json', { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
+// "화요일 ~ 금요일(19:30), 토요일(14:00,19:00)" 에서 관람일 요일의 시각들
+function timesFor(dtg, date) {
+  const p = dparts(date); if (!dtg || !p) return [];
+  const wd = new Date(p.y, p.mo - 1, p.d).getDay(), DAY = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+  const out = [];
+  for (const m of dtg.matchAll(/([^,()]*?)\(([^)]*)\)/g)) {
+    const spec = m[1].replace(/요일/g, '').trim(), ts = m[2].match(/\d{1,2}:\d{2}/g) || [];
+    let hit = false;
+    const rg = spec.match(/([월화수목금토일])\s*~\s*([월화수목금토일])/);
+    if (rg) { let a = DAY[rg[1]], b = DAY[rg[2]]; for (let i = 0; i < 7; i++) { const d = (a + i) % 7; if (d === wd) hit = true; if (d === b) break; } }
+    else if (DAY[spec] != null) hit = DAY[spec] === wd;
+    else if (/HOL|공휴일/.test(spec)) hit = false;
+    if (hit) out.push(...ts.map(t => t.padStart(5, '0')));
+  }
+  return [...new Set(out)];
+}
 async function findShows(title, date, venue, genre) {
   const out = new Map();
   const mine = await loadMyData();
@@ -1091,8 +1197,10 @@ async function findShows(title, date, venue, genre) {
     const span = c.from && c.to ? (new Date(c.to) - new Date(c.from)) / 864e5 : 0;
     return { ts, dOK, vOK, total: ts * 2 + dOK * 2 + vOK + (gk && (c.genre || '').includes(gk) ? 1 : 0) + (date && c.from === date ? 1 : 0) - (span > 31 ? 1 : 0) };
   };
-  if (mine.ok) {
-    const scored = mine.list.map(c => [c, score(c)]).filter(([, sc]) => tk ? sc.ts > 0 : sc.vOK && sc.dOK);
+  const arch = date ? await loadArchive(date.slice(0, 7)) : [];
+  const pool = mine.list.concat(arch.filter(a => !mine.list.some(m => m.id === a.id)));
+  if (pool.length) {
+    const scored = pool.map(c => [c, score(c)]).filter(([, sc]) => tk ? sc.ts > 0 : sc.vOK && sc.dOK);
     if (tk && date) {
       const seenT = new Set(scored.map(([c]) => coreKey(c.title)));
       for (const x of mine.casts) {
@@ -1112,7 +1220,7 @@ async function findShows(title, date, venue, genre) {
     catch (e) { kopisErrSeen = e; }
   }
   if (!out.size && kopisErrSeen) throw kopisErrSeen;
-  if (!out.size && !mine.ok && !cfg.kopis) { const e = new Error('nodata'); e.nodata = true; throw e; }
+  if (!out.size && !mine.ok && !arch.length && !cfg.kopis) { const e = new Error('nodata'); e.nodata = true; throw e; }
   return [...out.values()];
 }
 
@@ -1167,9 +1275,9 @@ function openEditor(src, genreHint) {
   const autoSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
   const rawBox = h('details', { hidden: true }, h('summary', null, '읽은 글자 전체 보기'), h('pre'));
   const paste = h('textarea', { placeholder: '예매 확인 문자나 메일 내용을 붙여 넣으세요.\n예) [NOL 티켓] 말러 교향곡 5번 / 2026.11.20(금) 19:30 / 롯데콘서트홀 / R석 1층 B구역 12열 8번 / 90,000원', hidden: true, 'aria-label': '예매 내용 붙여넣기' });
-  const pasteGo = h('button', { type: 'button', class: 'btn solid', hidden: true, onclick: () => runParse(paste.value, '붙여 넣은 내용') }, '이 내용으로 채우기');
+  const pasteGo = h('button', { type: 'button', class: 'btn solid', hidden: true, onclick: () => { runParse(paste.value, '붙여 넣은 내용'); if (F.title.value || F.venue.value) kopisFind(); } }, '이 내용으로 채우기');
   async function ocrFromBlob(blob) {
-    try { const r = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)'; runParse(r.text, '티켓 사진', r); }
+    try { const r = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = fixOCR(r.text).trim() || '(읽은 글자 없음)'; runParse(r.text, '티켓 사진', r); if (F.title.value || F.venue.value) kopisFind(); }
     catch { autoSt.textContent = '글자 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인하거나, 사진 앱에서 글자를 길게 눌러 복사한 뒤 붙여 넣어 주세요.'; }
   }
   const photoIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': '티켓 사진 고르기' });
@@ -1205,7 +1313,7 @@ function openEditor(src, genreHint) {
     kopisSt.textContent = '공연 정보를 찾는 중…';
     try {
       const list = await findShows(title, date, venue, d.genre);
-      if (!list.length) { kopisSt.textContent = cfg.kopis ? '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나, 날짜를 확인한 뒤 다시 찾아보세요.' : '찾지 못했어요. 공연명을 핵심 단어만 짧게 적어 보세요. 내 공연 데이터에는 지금 공연 중이거나 예정인 공연만 있어서, 지난 공연은 설정에서 KOPIS 중계 서버를 연결해야 찾을 수 있어요.'; return; }
+      if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나(예: 베토벤), 날짜와 공연장만 넣고 다시 찾아보세요. 지난 공연은 2025년 이후 서울·경기의 뮤지컬·연극·클래식이 모여 있어요.'; return; }
       kopisSt.textContent = `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
       list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i', onclick: () => kopisPick(c) },
         c.poster ? h('img', { src: posterURL(c.poster), alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
@@ -1225,7 +1333,8 @@ function openEditor(src, genreHint) {
     const set = (key, val, label) => { if (!val) return; const el = F[key]; if (el.value && !el.parentNode.classList.contains('auto')) return; el.value = val; markAuto(el); done.push(label); };
     set('title', k.title.replace(/\s*\[[^\]]*\]/g, '').replace(/\s*\((?:musical|뮤지컬)[^)]*\)/i, '').trim(), G[d.genre].title);
     set('venue', venueName(k.venue), G[d.genre].venue);
-    const times = [...new Set((k.times.match(/\d{1,2}:\d{2}/g) || []).map(t => t.padStart(5, '0')))];
+    let times = timesFor(k.times, F.date.value);
+    if (!times.length) times = [...new Set((k.times.match(/\d{1,2}:\d{2}/g) || []).map(t => t.padStart(5, '0')))];
     if (times.length === 1) set('time', times[0], '시간');
     if (!F.price.value || F.price.parentNode.classList.contains('auto')) {
       const prices = [...k.price.matchAll(/([A-Za-z가-힣]+)석\s*([\d,]+)\s*원/g)].map(m => ({ g: m[1].toUpperCase(), p: +m[2].replace(/,/g, '') }));
@@ -1455,7 +1564,10 @@ function openSettings() {
   const kIn = h('input', { id: 's-kopis', value: cfg.kopis, placeholder: 'https://ticketbook-kopis.○○○.workers.dev', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: 'url' });
   const kSt = h('p', { class: 'st-line' }, cfg.kopis ? 'KOPIS 중계 서버 주소가 저장되어 있어요.' : 'KOPIS 중계 서버: 연결 안 함 (선택)');
   const mySt = h('p', { class: 'st-line' }, '내 공연 데이터를 확인하는 중…');
-  loadMyData().then(m => { mySt.textContent = m.ok ? `내 공연 데이터: 뮤지컬 ${m.counts.musical}편 · 클래식 ${m.counts.classical}편 · 회차별 캐스팅 ${m.casts.length}건` : '내 공연 데이터를 불러오지 못했어요. 앱을 orgio98.github.io에서 열었는지 확인해 주세요.'; });
+  Promise.all([loadMyData(), archiveInfo()]).then(([m, a]) => {
+    mySt.textContent = (m.ok ? `현재·예정 공연: 뮤지컬 ${m.counts.musical}편 · 클래식 ${m.counts.classical}편 · 회차별 캐스팅 ${m.casts.length}건` : '현재·예정 공연 데이터를 불러오지 못했어요.') + ' / ' +
+      (a ? `지난 공연 아카이브: ${(a.count || 0).toLocaleString('ko-KR')}편 (${(a.updated_at || '').slice(0, 10)} 갱신)` : '지난 공연 아카이브: 아직 없음 — README의 Actions 설정을 해 주세요');
+  });
   const kSave = async () => {
     cfg.kopis = kIn.value.trim().replace(/\/+$/, ''); saveCfg();
     if (!cfg.kopis) { kSt.textContent = '서버 주소를 지웠어요.'; return; }
@@ -1500,7 +1612,7 @@ function openSettings() {
       h('div', { class: 'set' },
         h('p', null, '뮤지컬 스케줄러와 클래식 공연 일정 앱이 매일 모아 두는 공연 데이터를 그대로 씁니다. 따로 설정할 것은 없어요.'),
         mySt,
-        h('p', null, '그 데이터에는 지금 공연 중이거나 예정인 공연만 있어요. 지난 공연까지 찾으려면 저장소의 worker.js로 KOPIS 중계 서버를 만들어 주소를 넣으세요 (기존 KOPIS 키를 그대로 써도 됩니다). 선택 사항이에요.'),
+        h('p', null, '지난 공연은 이 저장소의 GitHub Actions가 매일 KOPIS에서 모아 두는 아카이브(2025년~, 서울·경기 뮤지컬·연극·클래식)에서 찾아요. 그 밖의 공연까지 찾으려면 worker.js로 중계 서버를 만들어 주소를 넣으세요. 선택 사항이에요.'),
         kSt,
         h('div', { class: 'fld' }, h('label', { for: 's-kopis' }, 'KOPIS 중계 서버 주소 (선택)'), kIn),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn burg', type: 'button', onclick: kSave }, '저장하고 확인')))),

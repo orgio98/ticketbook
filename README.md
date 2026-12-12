@@ -12,6 +12,7 @@ GitHub Pages에 올려 아이폰·아이패드 사파리에서 홈 화면 앱으
 | `manifest.webmanifest` | 홈 화면 앱 이름·아이콘 |
 | `sw.js` | 오프라인에서도 열리게 하는 서비스 워커 |
 | `icons/` | 앱 아이콘 |
+| `scripts/build_archive.py`, `.github/workflows/archive.yml` | 지난 공연 아카이브를 매일 모으는 GitHub Actions |
 | `worker.js` | 공연 정보(KOPIS) 중계 서버 코드 — Cloudflare에 붙여 넣는 용도 |
 
 ## 설치 (한 번만)
@@ -38,9 +39,23 @@ GitHub Pages에 올려 아이폰·아이패드 사파리에서 홈 화면 앱으
 - `classic-performance-schedule` → `data/performances.json`, `data/venue_schedules.json`(클래식)
 
 회차별 캐스팅이 있는 작품은 날짜와 시작 시간에 맞춰 **배역·배우가 캐스팅 보드에 바로 채워집니다.**
-이 데이터에는 지금 공연 중이거나 예정인 공연만 있으니, 관람 예정 단계에서 기록해 두면 가장 잘 채워집니다.
+이 데이터에는 지금 공연 중이거나 예정인 공연만 있고, 지난 공연은 아래 아카이브에서 찾습니다.
 
-### 선택: KOPIS 중계 서버 (지난 공연까지 찾기)
+### 지난 공연: 아카이브 (GitHub Actions, 처음 한 번 설정)
+`.github/workflows/archive.yml`이 매일 03:40에 KOPIS에서 **2025년 이후 서울·경기의 뮤지컬·연극·클래식** 공연을 모아
+`archive/YYYY-MM.json`에 쌓습니다. 앱은 관람 날짜의 달 파일만 읽어서 지난 공연도 찾습니다.
+
+1. `ticketbook` 저장소 → Settings → Secrets and variables → Actions → **New repository secret**
+   - Name: `KOPIS_SERVICE_KEY`, Secret: musical-scheduler에 넣은 것과 같은 KOPIS 키
+2. Actions 탭 → "지난 공연 아카이브" → **Run workflow** (처음 한 번 손으로 실행)
+3. 첫 실행에서 목록 전체와 최근 공연 상세(출연진)를 받고, 나머지 상세는 매일 이어서 받습니다.
+   KOPIS가 빠른 요청을 막기 때문에 1초 간격으로 받아서, 전부 채워지기까지 며칠 걸릴 수 있어요.
+   관람일이 오늘에 가까운 공연부터 채웁니다.
+
+범위를 바꾸려면 워크플로의 `env`에 `ARCHIVE_START`(예: 2024-01-01), `ARCHIVE_AREAS`(예: 11,41,26 — 서울·경기·부산)를 넣으세요.
+
+### 선택: KOPIS 중계 서버 (아카이브 밖의 공연)
+아카이브 지역·기간 밖의 공연까지 찾고 싶을 때만 필요합니다.
 1. dash.cloudflare.com → Workers & Pages → Create → Hello World → 이름 `ticketbook-kopis` → Deploy
 2. Edit code → `worker.js` 내용을 붙여 넣고 Deploy
 3. Settings → Variables and Secrets → `KOPIS_KEY`(Secret)에 기존 KOPIS 키를 넣기 (다른 두 앱과 같은 키를 써도 됩니다)
