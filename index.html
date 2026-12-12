@@ -373,7 +373,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 h';
+const APP_VERSION = '2026-12-12 i';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -1512,8 +1512,8 @@ function openEditor(src, genreHint) {
   const scanHelp = h('div', { class: 'scan-help', hidden: true },
     h('b', null, '아이폰 텍스트 스캔으로 채우기'),
     h('ol', null,
-      h('li', null, '아래 글 상자를 한 번 더 누르세요.'),
-      h('li', null, '나오는 메뉴에서 ', h('b', null, '"텍스트 스캔"'), '을 누르세요. 메뉴에 없으면 ▶ 로 넘기거나, 키보드 위의 스캔 아이콘을 찾아 주세요.'),
+      h('li', null, '아래 글 상자를 한 번 더 누르세요 (또는 길게 누르기).'),
+      h('li', null, '나오는 메뉴에서 ', h('b', null, '"자동 완성"'), ' → ', h('b', null, '"텍스트 스캔"'), '을 누르세요. "자동 완성"이 안 보이면 메뉴 끝의 ▶ 를 눌러 넘겨 보세요.'),
       h('li', null, '카메라를 티켓에 대고 글자가 노랗게 잡히면 ', h('b', null, '"입력"'), '을 누르세요.'),
       h('li', null, '글이 들어오면 자동으로 날짜·좌석·가격·공연명을 채워요.')));
   let lastAutoText = '', pasteT = null;
