@@ -298,7 +298,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fld textarea{min-height:120px;resize:vertical;line-height:1.7}
 .fld input::placeholder,.fld textarea::placeholder,.rows input::placeholder,.rows textarea::placeholder{color:#aa9e92}
 .fld.auto input,.fld.auto textarea{border-color:var(--bronze);background:#f6ead6}
-.fld.auto>label::after{content:"자동 입력 · 확인해 주세요";margin-left:8px;font-size:11px;color:var(--bronze)}
+.fld.auto>label::after{content:"자동 입력";margin-left:8px;font-size:11px;color:var(--bronze)}
 .gpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .gpick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--rule);background:var(--card);border-radius:10px;font-size:14px;color:var(--ink2)}
 .gpick button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--g)}
@@ -335,6 +335,18 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .auto-st{margin:10px 0 0;font-size:13.5px;color:var(--bronze);min-height:1.2em}
 .auto-card details{margin-top:8px;font-size:13px;color:var(--mute)}
 .auto-card pre{white-space:pre-wrap;font:12.5px/1.5 var(--sans);max-height:200px;overflow:auto;background:var(--paper);padding:10px}
+.kres{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.kres-i{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border:1px solid var(--rule);background:var(--paper);border-radius:8px;text-align:left}
+.kres-i img,.kres-i .ph{width:52px;height:70px;object-fit:cover;background:var(--paper2);display:block}
+.kres-i b{display:block;font:700 15px/1.4 var(--serif)}
+.kres-i small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.kc-h{margin:0 0 8px;font-size:13px;color:var(--bronze)}
+.kpanel{margin:0 0 16px;padding:12px;background:var(--card);border:1px dashed var(--bronze)}
+.kchips{display:flex;flex-wrap:wrap;gap:6px}
+.kchip{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:6px 12px;font-size:14px}
+.kchip.used{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.kchip.used::before{content:"✓ "}
+.kmenu{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:14px}
 .err{color:#a3262f;font-size:14px;margin:14px 0 0;min-height:1em}
 /* 설정 */
 .set{display:flex;flex-direction:column;gap:12px}
@@ -398,13 +410,13 @@ const GKEYS = Object.keys(G);
 const gv = g => `--g:${(G[g] || G.etc).color};--gt:${(G[g] || G.etc).text}`;
 const REVISIT = { yes: '꼭 다시 보고 싶다', maybe: '기회가 되면', no: '한 번이면 충분' };
 const VENDORS = ['NOL 티켓(인터파크)', '예스24', '티켓링크', '멜론티켓', '예술의전당', '세종문화티켓', '네이버 예약', '현장 구매', '초대'];
-const SLOTS = [['ticket', '티켓', '실물 사진 또는 모바일 티켓 캡처'], ['photos', '커튼콜 · 포토존', '공연·전시 사진'], ['program', '프로그램북 · 리플렛 표지', '앨범 표지로 먼저 쓰여요']];
+const SLOTS = [['poster', '포스터', '공연 정보에서 불러오거나 직접 추가'], ['ticket', '티켓', '실물 사진 또는 모바일 티켓 캡처'], ['photos', '커튼콜 · 포토존', '공연·전시 사진'], ['program', '프로그램북 · 리플렛 표지', '앨범 표지로 먼저 쓰여요']];
 
 function blank(genre) {
   return {
     id: uid(), createdAt: Date.now(), updatedAt: Date.now(), deleted: false,
     genre: genre || 'classical', title: '', date: todayStr(), time: '', venue: '', seat: '', price: '', vendor: '',
-    media: { ticket: [], photos: [], program: [] }, cover: '', trash: [],
+    media: { poster: [], ticket: [], photos: [], program: [] }, cover: '', trash: [], kopisId: '',
     oneLine: '', review: '', rating: 0, revisit: '',
     classical: { conductor: '', soloist: '', orchestra: '', pieces: [], encore: '' },
     stage: { cast: [], notes: '' },
@@ -414,15 +426,15 @@ function blank(genre) {
 function norm(t) {
   const b = blank(t.genre);
   const o = Object.assign(b, t);
-  o.media = Object.assign({ ticket: [], photos: [], program: [] }, t.media || {});
+  o.media = Object.assign({ poster: [], ticket: [], photos: [], program: [] }, t.media || {});
   o.classical = Object.assign(b.classical, t.classical || {});
   o.stage = Object.assign(b.stage, t.stage || {});
   o.exhibit = Object.assign(b.exhibit, t.exhibit || {});
   o.trash = t.trash || [];
   return o;
 }
-const refsOf = t => [...t.media.ticket, ...t.media.photos, ...t.media.program];
-function coverOf(t) { const all = refsOf(t); return all.find(r => r.id === t.cover) || t.media.program[0] || t.media.photos[0] || t.media.ticket[0] || null; }
+const refsOf = t => [...t.media.poster, ...t.media.ticket, ...t.media.photos, ...t.media.program];
+function coverOf(t) { const all = refsOf(t); return all.find(r => r.id === t.cover) || t.media.poster[0] || t.media.program[0] || t.media.photos[0] || t.media.ticket[0] || null; }
 
 /* ───────── 예시 기록 ───────── */
 const SAMPLES = [
@@ -443,7 +455,7 @@ const SAMPLES = [
 /* ───────── 상태 ───────── */
 const KEY = { t: 'tb.tickets.v1', c: 'tb.cfg.v1', ui: 'tb.ui.v1' };
 let tickets = (lsGet(KEY.t, []) || []).map(norm);
-let cfg = Object.assign({ owner: '', repo: 'ticketbook-data', token: '', lastSync: 0 }, lsGet(KEY.c, {}));
+let cfg = Object.assign({ owner: '', repo: 'ticketbook-data', token: '', lastSync: 0, kopis: '' }, lsGet(KEY.c, {}));
 const ui = Object.assign({ view: 'album', status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }, { view: (lsGet(KEY.ui, {}) || {}).view || 'album' });
 function persist() { if (!lsSet(KEY.t, tickets)) toast('이 기기 저장 공간이 부족해요. 설정에서 백업해 주세요.'); }
 function saveCfg() { lsSet(KEY.c, cfg); }
@@ -580,7 +592,7 @@ async function sync(manual) {
       for (const t of merged) {
         if (t.deleted) {
           const gone = refsOf(t).filter(r => r.path).map(r => ({ path: r.path, sha: r.sha }));
-          if (gone.length || t.trash.length) { t.trash = t.trash.concat(gone); t.media = { ticket: [], photos: [], program: [] }; await pushMedia(t); }
+          if (gone.length || t.trash.length) { t.trash = t.trash.concat(gone); t.media = { poster: [], ticket: [], photos: [], program: [] }; await pushMedia(t); }
           continue;
         }
         await pushMedia(t);
@@ -789,7 +801,7 @@ function openDetail(id, keepScroll) {
   const allRefs = refsOf(t);
   for (const [k, ko] of SLOTS) {
     const rs = t.media[k]; if (!rs.length) continue;
-    body.append(sec(ko, { ticket: 'Ticket', photos: 'Photographs', program: 'Programme Book' }[k], h('div', { class: 'strip' }, rs.map(r => h('button', { type: 'button', 'aria-label': ko + ' 크게 보기', onclick: () => lightbox(allRefs, allRefs.indexOf(r)) }, imgEl(r, ko))))));
+    body.append(sec(ko, { poster: 'Poster', ticket: 'Ticket', photos: 'Photographs', program: 'Programme Book' }[k], h('div', { class: 'strip' }, rs.map(r => h('button', { type: 'button', 'aria-label': ko + ' 크게 보기', onclick: () => lightbox(allRefs, allRefs.indexOf(r)) }, imgEl(r, ko))))));
   }
   if (!t._sample) {
     const del = h('button', { class: 'btn danger', type: 'button' }, '이 기록 지우기');
@@ -917,6 +929,71 @@ async function ocr(blob, onProg) {
   try { const { data } = await w.recognize(blob); return data.text || ''; } finally { w.terminate(); }
 }
 
+/* ───────── 공연 정보 (KOPIS) ───────── */
+const f8 = x => x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate());
+const posterURL = u => cfg.kopis ? cfg.kopis.replace(/\/+$/, '') + '/poster?u=' + encodeURIComponent(u) : u;
+async function kget(path, params) {
+  const u = new URL(cfg.kopis.replace(/\/+$/, '') + path);
+  for (const [k, v] of Object.entries(params || {})) if (v != null && v !== '') u.searchParams.set(k, v);
+  const r = await fetch(u.toString(), { cache: 'no-store' });
+  if (!r.ok) { const e = new Error('kopis ' + r.status); e.status = r.status; throw e; }
+  const x = new DOMParser().parseFromString(await r.text(), 'text/xml');
+  const rc = x.querySelector('returncode');
+  if (rc && rc.textContent.trim() !== '00') { const e = new Error('kopis'); e.kopis = (x.querySelector('errmsg') || rc).textContent.trim(); throw e; }
+  return x;
+}
+const tx = (n, sel) => { const e = n && n.querySelector(sel); return e ? e.textContent.trim() : ''; };
+const kdate = s => (s || '').replace(/\./g, '-');
+function kopisErr(e) {
+  if (e && e.kopis) return 'KOPIS가 요청을 거절했어요 (' + e.kopis + '). 서버의 KOPIS_KEY를 확인해 주세요.';
+  if (e && e.status === 403) return '중계 서버가 요청을 막았어요. Worker의 ALLOWED_ORIGIN이 앱 주소와 같은지 확인해 주세요.';
+  if (e && e.status === 500) return '중계 서버에 KOPIS_KEY가 설정되지 않았어요.';
+  return '공연 정보 서버에 연결하지 못했어요. 설정의 서버 주소와 인터넷 연결을 확인해 주세요.';
+}
+function kopisGenre(g) {
+  if (/뮤지컬/.test(g)) return 'musical';
+  if (/연극/.test(g)) return 'play';
+  if (/클래식|서양음악|오페라/.test(g)) return 'classical';
+  return g ? 'etc' : '';
+}
+function venueName(v) {
+  const m = (v || '').match(/^(.*?)\s*\((.*)\)\s*$/);
+  if (!m) return (v || '').trim();
+  const a = m[1].replace(/\s*\[[^\]]*\]\s*/g, ' ').trim(), b = m[2].replace(/\s*\(구\.?[^)]*\)/g, '').trim();
+  return strip(a) === strip(b) || a.includes(b) ? a : a + ' ' + b;
+}
+const ENSEMBLE = /오케스트라|교향악단|필하모닉|심포니|앙상블|체임버|챔버|합창단|콰르텟|사중주|트리오|삼중주|오페라단|발레단|국악관현악단|orchestra|philharmonic|symphony|ensemble|quartet|choir/i;
+function splitCast(s) {
+  return [...new Set((s || '').replace(/\s*등\s*$/, '').split(/\s*[,，、\/]\s*/).map(x => x.replace(/\s*등$/, '').trim()).filter(x => x && x.length <= 40))];
+}
+async function kopisSearch(title, date, venue, genre) {
+  const base = dparts(date) ? new Date(date + 'T00:00:00') : new Date();
+  let st = new Date(base), ed = new Date(base);
+  if (title) { st.setDate(st.getDate() - 15); ed.setDate(ed.getDate() + 15); }
+  const cat = { classical: 'CCCA', musical: 'GGGA', play: 'AAAA' }[genre];
+  const words = title ? [title].concat(title.split(/\s+/).filter(w => w.length >= 2).sort((a, b) => b.length - a.length).slice(0, 2)) : [''];
+  const seen = new Map();
+  for (const w of [...new Set(words)]) {
+    const x = await kget('/pblprfr', { stdate: f8(st), eddate: f8(ed), cpage: 1, rows: title ? 50 : 100, shprfnm: w, shcate: title ? '' : cat });
+    for (const n of x.querySelectorAll('db')) {
+      const c = { id: tx(n, 'mt20id'), title: tx(n, 'prfnm'), from: tx(n, 'prfpdfrom'), to: tx(n, 'prfpdto'), venue: tx(n, 'fcltynm'), poster: tx(n, 'poster'), genre: tx(n, 'genrenm') };
+      if (c.id && !seen.has(c.id)) seen.set(c.id, c);
+    }
+    if (seen.size >= 3) break;
+  }
+  const vk = strip(venue || '').slice(0, 4);
+  const vmatch = c => vk && strip(c.venue).includes(vk);
+  const dmatch = c => kdate(c.from) <= date && date <= kdate(c.to);
+  let list = [...seen.values()];
+  if (!title && vk) list = list.filter(vmatch);
+  return list.sort((a, b) => (vmatch(b) * 2 + dmatch(b)) - (vmatch(a) * 2 + dmatch(a)));
+}
+async function kopisDetail(id) {
+  const x = await kget('/pblprfr/' + encodeURIComponent(id));
+  const n = x.querySelector('db');
+  return { id, title: tx(n, 'prfnm'), venue: tx(n, 'fcltynm'), cast: tx(n, 'prfcast'), crew: tx(n, 'prfcrew'), price: tx(n, 'pcseguidance'), poster: tx(n, 'poster'), genre: tx(n, 'genrenm'), times: tx(n, 'dtguidance') };
+}
+
 /* ───────── 편집 ───────── */
 function rowsEditor(items, spec) {
   const list = h('div');
@@ -931,7 +1008,12 @@ function rowsEditor(items, spec) {
   }
   (items.length ? items : [{}]).forEach(addRow);
   const el = h('div', { class: 'rows' }, list, h('button', { type: 'button', class: 'add-row', onclick: () => { const ins = addRow(); ins[spec.cols[0].k].focus(); } }, '+ ' + spec.add));
-  return { el, get: () => [...list.children].map(rw => { const o = {}; for (const k in rw._ins) o[k] = rw._ins[k].value.trim(); spec.cols.forEach(c => { if (c.num) o[c.k] = o[c.k] ? (Number(o[c.k].replace(/[^\d]/g, '')) || '') : ''; }); return o; }).filter(o => Object.values(o).some(x => x !== '' && x != null)) };
+  const add = v => {
+    const emptyRow = [...list.children].find(rw => Object.values(rw._ins).every(i => !i.value.trim()));
+    if (emptyRow) { for (const k in v) if (emptyRow._ins[k]) emptyRow._ins[k].value = v[k]; return emptyRow._ins; }
+    return addRow(v);
+  };
+  return { el, add, get: () => [...list.children].map(rw => { const o = {}; for (const k in rw._ins) o[k] = rw._ins[k].value.trim(); spec.cols.forEach(c => { if (c.num) o[c.k] = o[c.k] ? (Number(o[c.k].replace(/[^\d]/g, '')) || '') : ''; }); return o; }).filter(o => Object.values(o).some(x => x !== '' && x != null)) };
 }
 function datalist(id, values) { return h('datalist', { id }, [...new Set(values.filter(Boolean))].map(v => h('option', { value: v }))); }
 
@@ -990,12 +1072,91 @@ function openEditor(src, genreHint) {
     }
     autoSt.textContent = done.length ? `${from}에서 ${done.join(', ')}을(를) 채웠어요. 금색 칸을 확인해 주세요.` : `${from}에서 채울 정보를 찾지 못했어요. 아래 칸에 직접 적어 주세요.`;
   }
+  const kopisSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
+  const kopisList = h('div', { class: 'kres' });
+  let people = [];
+  async function kopisFind() {
+    kopisList.textContent = '';
+    if (!cfg.kopis) { kopisSt.textContent = ''; kopisSt.append('설정에서 공연 정보 서버 주소를 먼저 넣어 주세요. ', h('button', { type: 'button', class: 'linkbtn', onclick: openSettings }, '설정 열기')); return; }
+    if (d.genre === 'exhibit') { kopisSt.textContent = '전시는 공연예술통합전산망(KOPIS)에 없어서 불러올 수 없어요.'; return; }
+    const title = F.title.value.trim(), date = F.date.value || todayStr(), venue = F.venue.value.trim();
+    if (!title && !venue) { kopisSt.textContent = '공연명이나 공연장을 먼저 적어 주세요. 날짜와 공연장만 있어도 찾을 수 있어요.'; F.title.focus(); return; }
+    kopisSt.textContent = '공연 정보를 찾는 중…';
+    try {
+      const list = await kopisSearch(title, date, venue, d.genre);
+      if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나, 날짜를 확인한 뒤 다시 찾아보세요.'; return; }
+      kopisSt.textContent = `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
+      list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i', onclick: () => kopisPick(c) },
+        c.poster ? h('img', { src: posterURL(c.poster), alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
+        h('span', null, h('b', null, c.title), h('small', null, [venueName(c.venue), c.from === c.to ? c.from : `${c.from} ~ ${c.to}`, c.genre].filter(Boolean).join(' · '))))));
+    } catch (e) { kopisSt.textContent = kopisErr(e); }
+  }
+  async function kopisPick(c) {
+    kopisList.textContent = ''; kopisSt.textContent = '상세 정보를 불러오는 중…';
+    try { await applyKopis(await kopisDetail(c.id)); } catch (e) { kopisSt.textContent = kopisErr(e); }
+  }
+  const markAuto = el => el.parentNode.classList.add('auto');
+  async function applyKopis(k) {
+    const done = [];
+    const g = kopisGenre(k.genre);
+    if (g && !genreTouched && g !== d.genre) { d.genre = g; drawG(); applyGenre(); done.push('카테고리'); }
+    const set = (key, val, label) => { if (!val) return; const el = F[key]; if (el.value && !el.parentNode.classList.contains('auto')) return; el.value = val; markAuto(el); done.push(label); };
+    set('title', k.title, G[d.genre].title);
+    set('venue', venueName(k.venue), G[d.genre].venue);
+    const times = [...new Set((k.times.match(/\d{1,2}:\d{2}/g) || []).map(t => t.padStart(5, '0')))];
+    if (times.length === 1) set('time', times[0], '시간');
+    if (!F.price.value || F.price.parentNode.classList.contains('auto')) {
+      const prices = [...k.price.matchAll(/([A-Za-z가-힣]+)석\s*([\d,]+)\s*원/g)].map(m => ({ g: m[1].toUpperCase(), p: +m[2].replace(/,/g, '') }));
+      const sg = (F.seat.value.match(/^\s*([A-Za-z가-힣]+)석/) || [])[1];
+      let p = sg && prices.find(x => x.g === sg.toUpperCase());
+      if (!p) { const all = [...k.price.matchAll(/([\d,]{4,})\s*원/g)].map(m => +m[1].replace(/,/g, '')); if (new Set(all).size === 1) p = { p: all[0] }; }
+      if (p) set('price', String(p.p), '가격');
+    }
+    d.kopisId = k.id;
+    people = splitCast(k.cast);
+    if (d.genre === 'classical') {
+      const ens = people.filter(n => ENSEMBLE.test(n));
+      if (ens.length && !cIn.orchestra.value) { cIn.orchestra.value = ens.join(', '); markAuto(cIn.orchestra); done.push('오케스트라'); }
+      const cond = (k.crew.match(/지휘\s*[:：]?\s*([^,\n]+)/) || k.cast.match(/지휘\s*[:：]\s*([^,\n]+)/) || [])[1];
+      if (cond && !cIn.conductor.value) { cIn.conductor.value = cond.trim(); markAuto(cIn.conductor); done.push('지휘자'); }
+    }
+    drawChips();
+    if (!d.media.poster.length && k.poster) {
+      try {
+        const r = await fetch(posterURL(k.poster));
+        if (r.ok) { const sm = await shrink(await r.blob(), 1400, 0.85); const id = uid(); await IDB.put(id, sm.blob); d.media.poster.push({ id, w: sm.w, h: sm.h }); added.push(id); drawSlot('poster'); done.push('포스터'); }
+      } catch { /* 포스터 없이 진행 */ }
+    }
+    kopisSt.textContent = (done.length ? `공연 정보에서 ${done.join(', ')}을(를) 채웠어요.` : '공연 정보를 불러왔지만 새로 채울 칸이 없었어요.') + (people.length ? ' 출연진은 아래에서 골라 주세요.' : '');
+  }
+  function drawChips() {
+    chipsC.hidden = chipsS.hidden = true; chipsC.textContent = chipsS.textContent = '';
+    if (!people.length) return;
+    const isC = d.genre === 'classical', box = isC ? chipsC : (d.genre === 'musical' || d.genre === 'play') ? chipsS : null;
+    if (!box) return;
+    const menu = h('div', { class: 'kmenu', hidden: true });
+    const wrap = h('div', { class: 'kchips' }, people.map(name => {
+      const k = strip(name), taken = isC ? ['conductor', 'soloist', 'orchestra'].some(f => strip(cIn[f].value).includes(k)) : castEd.get().some(c => strip(c.actor || '') === k);
+      const b = h('button', { type: 'button', class: 'kchip' + (taken ? ' used' : '') }, name);
+      b.addEventListener('click', () => {
+        if (!isC) { const ins = castEd.add({ actor: name }); b.classList.add('used'); ins.role.focus(); return; }
+        menu.hidden = false; menu.textContent = '';
+        const put = key => { const el = cIn[key]; el.value = el.value.trim() ? el.value.trim() + ', ' + name : name; b.classList.add('used'); menu.hidden = true; };
+        menu.append(h('b', null, name), ' →', h('button', { type: 'button', class: 'btn ghost', onclick: () => put('conductor') }, '지휘'), h('button', { type: 'button', class: 'btn ghost', onclick: () => put('soloist') }, '협연'), h('button', { type: 'button', class: 'btn ghost', onclick: () => put('orchestra') }, '오케스트라'));
+      });
+      return b;
+    }));
+    box.append(h('p', { class: 'kc-h' }, isC ? '공연 정보의 출연진 — 눌러서 지휘·협연·오케스트라 중 고르세요' : '공연 정보의 출연진 — 그날 본 배우를 눌러 캐스팅 보드에 추가하세요 (배역은 직접 적어 주세요)'), wrap, menu);
+    box.hidden = false;
+  }
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
-    h('p', null, '티켓 사진을 고르거나 예매 문자를 붙여 넣으면 날짜, 시간, 공연장, 좌석, 가격, 예매처를 찾아 채워요.'),
+    h('p', null, '공연명이나 공연장을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
     h('div', { class: 'auto-btns' },
+      h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
       h('label', { class: 'btn solid' }, '티켓 사진으로 채우기', photoIn),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
+    kopisSt, kopisList,
     paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, rawBox);
 
   // 기본 정보
@@ -1015,13 +1176,14 @@ function openEditor(src, genreHint) {
   const worksEd = rowsEditor(E.works, { cols: [{ k: 'title', ph: '작품명' }], area: { k: 'notes', ph: '도슨트 메모 · 느낀 점' }, add: '작품 추가' });
   const goodsEd = rowsEditor(E.goods, { cols: [{ k: 'item', ph: '품목 (도록, 엽서…)' }, { k: 'price', ph: '가격', num: true, w: 'minmax(0,.6fr)' }], add: '굿즈 추가' });
   const cIn = {};
-  const sub = (obj, key, label, ph, tag) => { cIn[key] = h(tag || 'input', { id: 'e-' + key, value: obj[key] || '', placeholder: ph || '', autocomplete: 'off' }); return h('div', { class: 'fld' + (tag ? ' full' : '') }, h('label', { for: 'e-' + key }, label), cIn[key]); };
-  const secClassical = sec('클래식', 'Classical', null,
+  const sub = (obj, key, label, ph, tag) => { cIn[key] = h(tag || 'input', { id: 'e-' + key, value: obj[key] || '', placeholder: ph || '', autocomplete: 'off' }); cIn[key].addEventListener('input', () => cIn[key].parentNode.classList.remove('auto')); return h('div', { class: 'fld' + (tag ? ' full' : '') }, h('label', { for: 'e-' + key }, label), cIn[key]); };
+  const chipsC = h('div', { class: 'kpanel', hidden: true }), chipsS = h('div', { class: 'kpanel', hidden: true });
+  const secClassical = sec('클래식', 'Classical', null, chipsC,
     h('div', { class: 'fgrid c3' }, sub(C, 'conductor', '지휘자'), sub(C, 'soloist', '협연자', '예: 이름 (피아노)'), sub(C, 'orchestra', '오케스트라 · 앙상블')),
     h('div', { class: 'fld', style: 'margin-top:16px' }, h('span', { class: 'lab' }, '프로그램 · 악장별 메모'), piecesEd.el),
     h('div', { class: 'fgrid', style: 'margin-top:16px' }, sub(C, 'encore', '앙코르곡', '예: 쇼팽 — 녹턴 20번', 'textarea')));
   const visitNote = h('small');
-  const secStage = sec('캐스팅 보드', 'Casting', visitNote,
+  const secStage = sec('캐스팅 보드', 'Casting', visitNote, chipsS,
     h('div', { class: 'fld' }, h('span', { class: 'lab' }, '배역 · 배우'), castEd.el),
     h('div', { class: 'fgrid', style: 'margin-top:16px' }, sub(S, 'notes', '넘버 · 대사 메모', '예: 1막 피날레, 기억에 남는 대사', 'textarea')));
   const secExhibit = sec('전시', 'Exhibition', null,
@@ -1080,6 +1242,7 @@ function openEditor(src, genreHint) {
     secExhibit.hidden = d.genre !== 'exhibit';
     secStage.querySelector('h2').firstChild.textContent = d.genre === 'musical' ? '캐스팅 보드 · 넘버' : '캐스팅 보드 · 대사';
     if (slotEls.photos) drawSlot('photos');
+    if (typeof drawChips === 'function' && people.length) drawChips();
     updateVisit();
   }
   function updateVisit() {
@@ -1097,7 +1260,7 @@ function openEditor(src, genreHint) {
   ov.setAttribute('style', '');
   ov.append(bar(h('button', { class: 'btn ghost', type: 'button', onclick: cancel }, '취소'), isNew ? '새 기록' : '기록 편집', save));
   ov.append(h('form', { class: 'ov-body', novalidate: true, onsubmit: e => { e.preventDefault(); doSave(); } },
-    isNew ? autoCard : null,
+    autoCard,
     sec('카테고리', 'Category', null, gpick),
     sec('기본 정보', 'The Evening', '* 필수', basic),
     secClassical, secStage, secExhibit,
@@ -1149,6 +1312,15 @@ function openSettings() {
     try { await gh(`/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`); } catch (e) { setSync('error', errMsg(e)); return; }
     await sync(true);
   };
+  const kIn = h('input', { id: 's-kopis', value: cfg.kopis, placeholder: 'https://ticketbook-kopis.○○○.workers.dev', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: 'url' });
+  const kSt = h('p', { class: 'st-line' }, cfg.kopis ? '서버 주소가 저장되어 있어요.' : '아직 연결하지 않았어요.');
+  const kSave = async () => {
+    cfg.kopis = kIn.value.trim().replace(/\/+$/, ''); saveCfg();
+    if (!cfg.kopis) { kSt.textContent = '서버 주소를 지웠어요.'; return; }
+    kSt.textContent = '확인하는 중…';
+    try { const t = new Date(); await kget('/pblprfr', { stdate: f8(t), eddate: f8(t), cpage: 1, rows: 1 }); kSt.textContent = '연결됐어요. 기록 화면에서 "공연 정보 불러오기"를 쓸 수 있어요.'; }
+    catch (e) { kSt.textContent = kopisErr(e); }
+  };
   const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
   fileIn.addEventListener('change', async () => {
     const f = fileIn.files && fileIn.files[0]; fileIn.value = ''; if (!f) return;
@@ -1182,6 +1354,12 @@ function openSettings() {
           h('li', null, 'Repository access: Only select repositories → ', h('code', null, 'ticketbook-data')),
           h('li', null, 'Permissions → Contents: Read and write'),
           h('li', null, '만들어진 토큰을 위 칸에 붙여 넣습니다. 토큰은 이 기기에만 저장돼요.')))),
+    h('section', { class: 'e-sec' }, h('h2', null, '공연 정보', h('span', { class: 'en' }, 'KOPIS')),
+      h('div', { class: 'set' },
+        h('p', null, '공연예술통합전산망(KOPIS)에서 출연진·공연장·포스터를 불러옵니다. 저장소의 worker.js로 만든 중계 서버 주소를 넣어 주세요.'),
+        kSt,
+        h('div', { class: 'fld' }, h('label', { for: 's-kopis' }, '중계 서버 주소'), kIn),
+        h('div', { class: 'btnrow' }, h('button', { class: 'btn burg', type: 'button', onclick: kSave }, '저장하고 확인')))),
     h('section', { class: 'e-sec' }, h('h2', null, '백업', h('span', { class: 'en' }, 'Backup')),
       h('div', { class: 'set' },
         h('p', null, '기록 전체를 JSON 파일로 내려받거나, 백업 파일을 불러와 합칠 수 있어요. 사진은 저장소에 그대로 남아 있어요.'),

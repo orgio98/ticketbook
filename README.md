@@ -12,6 +12,7 @@ GitHub Pages에 올려 아이폰·아이패드 사파리에서 홈 화면 앱으
 | `manifest.webmanifest` | 홈 화면 앱 이름·아이콘 |
 | `sw.js` | 오프라인에서도 열리게 하는 서비스 워커 |
 | `icons/` | 앱 아이콘 |
+| `worker.js` | 공연 정보(KOPIS) 중계 서버 코드 — Cloudflare에 붙여 넣는 용도 |
 
 ## 설치 (한 번만)
 
@@ -26,6 +27,25 @@ GitHub Pages에 올려 아이폰·아이패드 사파리에서 홈 화면 앱으
 5. **연결**: 아이폰 사파리에서 앱 주소를 열고 ⚙ 설정 → GitHub 아이디, `ticketbook-data`, 토큰 입력 → "연결하고 동기화".
    아이패드에서도 같은 정보를 넣습니다.
 6. **홈 화면에 추가**: 사파리 공유 버튼 → "홈 화면에 추가".
+
+## 공연 정보 자동 채우기 (KOPIS, 선택)
+
+공연예술통합전산망(KOPIS)에서 **출연진·공연장·포스터·좌석 등급별 가격**을 불러옵니다.
+KOPIS는 브라우저에서 바로 부를 수 없어서, 인증키를 숨긴 채 대신 받아 주는 작은 중계 서버(Cloudflare Worker, 무료)를 씁니다.
+
+1. **KOPIS 인증키**: kopis.or.kr → 오픈API 메뉴에서 회원가입 후 서비스키를 신청해 받습니다.
+2. **Cloudflare Worker 만들기**: dash.cloudflare.com 가입 → Workers & Pages → Create → "Hello World" 시작 → 이름 `ticketbook-kopis` → Deploy
+3. **코드 붙여넣기**: Edit code → 기존 코드를 모두 지우고 `worker.js` 내용을 붙여 넣기 → Deploy
+4. **키 넣기**: 그 Worker의 Settings → Variables and Secrets → Add
+   - `KOPIS_KEY` (Secret): KOPIS 서비스키
+   - `ALLOWED_ORIGIN` (Text, 선택): 기본값 `https://orgio98.github.io` 그대로면 생략
+5. **앱에 연결**: 앱 ⚙ 설정 → 공연 정보 → Worker 주소(`https://ticketbook-kopis.○○○.workers.dev`) 입력 → "저장하고 확인"
+
+쓰는 법: 기록 화면에서 공연명(또는 날짜+공연장)을 적고 **공연 정보 불러오기** → 본 공연을 누르면,
+빈 칸에 공연장·가격·시간·포스터가 채워지고 출연진이 버튼으로 나옵니다.
+- 뮤지컬·연극: 그날 본 배우를 눌러 캐스팅 보드에 추가하고, 배역은 직접 적습니다. (KOPIS에는 전체 출연진만 있고 회차별 캐스팅과 배역은 없어요.)
+- 클래식: 오케스트라와 (제작진에 적혀 있으면) 지휘자는 자동으로, 나머지는 눌러서 지휘·협연·오케스트라 중 고릅니다. 곡목은 KOPIS에 없어 직접 적어야 해요.
+- 전시는 KOPIS에 없어서 불러올 수 없습니다.
 
 ## 데이터가 저장되는 모습
 
