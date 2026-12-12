@@ -373,7 +373,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 j';
+const APP_VERSION = '2026-12-12 k';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -1510,15 +1510,11 @@ function openEditor(src, genreHint) {
     box.hidden = false;
   }
   const scanHelp = h('div', { class: 'scan-help', hidden: true },
-    h('b', null, '방법 1 · 사진 앱에서 전체 복사 (가장 확실)'),
+    h('b', null, '사진에서 티켓 글자 복사하는 법'),
     h('ol', null,
       h('li', null, '사진 앱에서 티켓 사진을 열고 오른쪽 아래 ', h('b', null, '라이브 텍스트 버튼'), '을 누르세요.'),
       h('li', null, '글자를 길게 누른 뒤 ', h('b', null, '"모두 선택" → "복사"'), '를 누르세요.'),
-      h('li', null, '여기로 돌아와 ', h('b', null, '"복사한 글 붙여넣기"'), '를 누르면 바로 채워져요.')),
-    h('b', { style: 'display:block;margin-top:10px' }, '방법 2 · 텍스트 스캔 (여러 번 나눠서)'),
-    h('ol', null,
-      h('li', null, '아래 글 상자를 한 번 더 누르고 ', h('b', null, '"자동 완성" → "텍스트 스캔"'), '을 누르세요.'),
-      h('li', null, '한 번에 일부만 잡히면, 좌석 줄·공연명 줄처럼 나눠서 여러 번 스캔하세요. 스캔한 글이 차례로 쌓이고, 쌓일 때마다 다시 채워요.')));
+      h('li', null, '여기로 돌아와 ', h('b', null, '"복사한 글 붙여넣기"'), '를 누르면 바로 채워져요.')));
   let lastAutoText = '', pasteT = null;
   paste.addEventListener('input', () => {
     clearTimeout(pasteT);
@@ -1526,27 +1522,24 @@ function openEditor(src, genreHint) {
       const v = paste.value.trim();
       if (v.length < 12 || v === lastAutoText) return;
       lastAutoText = v; runParse(v, '스캔한 글자'); if (F.title.value || F.venue.value) kopisFind();
-      if (document.activeElement === paste && !paste.value.endsWith('\n')) { paste.value += '\n'; paste.setSelectionRange(paste.value.length, paste.value.length); lastAutoText = paste.value.trim(); }
     }, 900);
   });
   const pasteClip = async () => {
     try {
       const txt = (await navigator.clipboard.readText()).trim();
-      if (!txt) { autoSt.textContent = '복사한 글이 없어요. 사진 앱에서 "모두 선택 → 복사"를 먼저 해 주세요.'; return; }
+      if (!txt) { autoSt.textContent = '복사한 글이 없어요. 사진 앱에서 "모두 선택 → 복사"를 먼저 해 주세요.'; scanHelp.hidden = false; return; }
       paste.hidden = false; pasteGo.hidden = false;
       paste.value = (paste.value.trim() ? paste.value.trim() + '\n' : '') + txt; lastAutoText = paste.value.trim();
       runParse(paste.value, '복사한 글'); if (F.title.value || F.venue.value) kopisFind();
     } catch { paste.hidden = false; pasteGo.hidden = false; paste.focus(); autoSt.textContent = '이 화면에서는 자동 붙여넣기가 막혀 있어요. 글 상자를 길게 눌러 "붙여넣기" 해 주세요.'; }
   };
-  const startScan = () => { paste.hidden = false; pasteGo.hidden = false; scanHelp.hidden = false; paste.focus(); paste.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   const scanPhoto = h('div', { class: 'scan-photo', hidden: true });
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
     h('p', null, '공연명(또는 날짜와 공연장)을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
-    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법은 "아이폰으로 티켓 글자 읽기"예요. 아이폰의 글자 인식이 이 앱의 사진 인식보다 훨씬 정확해요.'),
+    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법: 사진 앱에서 티켓 글자를 "모두 선택 → 복사"한 뒤 "복사한 글 붙여넣기"를 누르세요. ', h('button', { type: 'button', class: 'linkbtn', style: 'padding:0;font-size:12.5px', onclick: () => { scanHelp.hidden = !scanHelp.hidden; } }, '복사하는 법 보기')),
     h('div', { class: 'auto-btns' },
-      h('button', { type: 'button', class: 'btn solid', onclick: startScan }, '아이폰으로 티켓 글자 읽기'),
-      h('button', { type: 'button', class: 'btn', onclick: pasteClip }, '복사한 글 붙여넣기'),
+      h('button', { type: 'button', class: 'btn solid', onclick: pasteClip }, '복사한 글 붙여넣기'),
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
       h('label', { class: 'btn ghost' }, '티켓 사진으로 채우기', photoIn),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; scanHelp.hidden = true; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
