@@ -13,8 +13,8 @@ archive/YYYY-MM.json 으로 저장한다. 앱은 관람 날짜의 달 파일만 
   KOPIS_SERVICE_KEY (필수)  KOPIS 서비스키 (KOPIS_API_KEY 이름도 인식)
   ARCHIVE_START            모으기 시작할 날짜 (기본 2023-01-01)
   ARCHIVE_AREAS            시도 코드, 쉼표로 (기본 11,41 = 서울, 경기)
-  ARCHIVE_MAX_DETAILS      한 번에 받을 상세 수 (기본 5000)
-  ARCHIVE_TIME_BUDGET_MIN  실행 시간 상한, 분 (기본 100)
+  ARCHIVE_MAX_DETAILS      한 번에 받을 상세 수 (기본 20000)
+  ARCHIVE_TIME_BUDGET_MIN  실행 시간 상한, 분 (기본 320)
   KOPIS_BASES              (시험용) API 주소 목록, 쉼표로
 """
 import json
@@ -34,8 +34,8 @@ START = date.fromisoformat(os.environ.get("ARCHIVE_START", "2023-01-01"))
 AHEAD_DAYS = 60
 AREAS = [a.strip() for a in os.environ.get("ARCHIVE_AREAS", "11,41").split(",") if a.strip()]
 GENRES = {"GGGA": "뮤지컬", "AAAA": "연극", "CCCA": "서양음악(클래식)"}
-MAX_DETAILS = int(os.environ.get("ARCHIVE_MAX_DETAILS", "5000"))
-DEADLINE = time.time() + int(os.environ.get("ARCHIVE_TIME_BUDGET_MIN", "100")) * 60
+MAX_DETAILS = int(os.environ.get("ARCHIVE_MAX_DETAILS", "20000"))
+DEADLINE = time.time() + int(os.environ.get("ARCHIVE_TIME_BUDGET_MIN", "320")) * 60
 BASES = [b.strip() for b in os.environ.get("KOPIS_BASES", "https://www.kopis.or.kr/openApi/restful,http://www.kopis.or.kr/openApi/restful").split(",")]
 OUT = Path(__file__).resolve().parent.parent / "archive"
 STATE = OUT / "_state.json"
@@ -235,6 +235,9 @@ def detail_phase(shows, state):
             s["detail_at"] = TODAY.isoformat()
             continue
         t = lambda tag: (db.findtext(tag) or "").strip()
+        sty = re.sub(r"\s+", " ", t("sty"))
+        if re.search(r"\[(?:PROGRAM|Program|프로그램|공연\s*프로그램|연주\s*곡목|곡목|연주곡)\]", sty):
+            s["story"] = sty[:2000]   # 곡목이 적힌 소개문만 저장 (앱이 프로그램을 뽑아 씀)
         s.update({
             "cast": t("prfcast"), "crew": t("prfcrew"), "price": t("pcseguidance"),
             "times": t("dtguidance"), "poster": t("poster") or s.get("poster", ""),
