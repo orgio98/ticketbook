@@ -336,6 +336,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .auto-st{margin:10px 0 0;font-size:13.5px;color:var(--bronze);min-height:1.2em}
 .auto-card details{margin-top:8px;font-size:13px;color:var(--mute)}
 .ocr-lines{margin-top:12px}
+.scan-help{margin:12px 0 0;padding:12px 14px;background:var(--paper);border:1px solid var(--rule);font-size:13.5px;line-height:1.7;color:var(--ink2)}
+.scan-help ol{margin:6px 0 0;padding-left:20px}
+.scan-help b{color:var(--ink)}
+.scan-photo{margin-top:12px}
+.scan-photo img{display:block;width:100%;max-height:420px;object-fit:contain;background:var(--paper2);border:1px solid var(--rule)}
+.scan-photo p{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
 .ocr-lines p{margin:0 0 6px;font-size:13px;color:var(--ink2)}
 .ocr-lines .kchips button{max-width:100%;text-align:left;white-space:normal}
 .fld.target input{border-color:var(--ink);box-shadow:0 0 0 2px rgba(36,33,31,.12)}
@@ -367,7 +373,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 g';
+const APP_VERSION = '2026-12-12 h';
 
 /* ───────── 기본 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -1389,6 +1395,8 @@ function openEditor(src, genreHint) {
     autoSt.textContent = '사진을 준비하는 중…';
     try {
       const big = await shrink(f, 2600, 0.92);
+      scanPhoto.textContent = ''; scanPhoto.hidden = false;
+      scanPhoto.append(h('img', { src: URL.createObjectURL(big.blob), alt: '고른 티켓 사진' }), h('p', null, '사진 속 글자를 길게 누르면 아이폰 라이브 텍스트로 골라 복사할 수 있어요. 복사한 글은 "예매 문자·메일 붙여넣기"에 넣으면 돼요.'));
       await addImages('ticket', [f]);
       await ocrFromBlob(big.blob);
     } catch { autoSt.textContent = '이 사진을 열 수 없어요. 다른 형식(JPG, PNG)으로 다시 시도해 주세요.'; }
@@ -1501,16 +1509,36 @@ function openEditor(src, genreHint) {
     box.append(h('p', { class: 'kc-h' }, isC ? '공연 정보의 출연진 — 눌러서 지휘·협연·오케스트라 중 고르세요' : '공연 정보의 출연진 — 그날 본 배우를 눌러 캐스팅 보드에 추가하세요 (배역은 직접 적어 주세요)'), wrap, menu);
     box.hidden = false;
   }
+  const scanHelp = h('div', { class: 'scan-help', hidden: true },
+    h('b', null, '아이폰 텍스트 스캔으로 채우기'),
+    h('ol', null,
+      h('li', null, '아래 글 상자를 한 번 더 누르세요.'),
+      h('li', null, '나오는 메뉴에서 ', h('b', null, '"텍스트 스캔"'), '을 누르세요. 메뉴에 없으면 ▶ 로 넘기거나, 키보드 위의 스캔 아이콘을 찾아 주세요.'),
+      h('li', null, '카메라를 티켓에 대고 글자가 노랗게 잡히면 ', h('b', null, '"입력"'), '을 누르세요.'),
+      h('li', null, '글이 들어오면 자동으로 날짜·좌석·가격·공연명을 채워요.')));
+  let lastAutoText = '', pasteT = null;
+  paste.addEventListener('input', () => {
+    clearTimeout(pasteT);
+    pasteT = setTimeout(() => {
+      const v = paste.value.trim();
+      if (v.length < 12 || v === lastAutoText) return;
+      lastAutoText = v; runParse(v, '스캔한 글자'); if (F.title.value || F.venue.value) kopisFind();
+    }, 900);
+  });
+  const startScan = () => { paste.hidden = false; pasteGo.hidden = false; scanHelp.hidden = false; paste.focus(); paste.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const scanPhoto = h('div', { class: 'scan-photo', hidden: true });
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
     h('p', null, '공연명(또는 날짜와 공연장)을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
-    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법: 사진 앱에서 티켓 사진을 열고 글자를 길게 눌러 "모두 선택 → 복사"한 뒤, "예매 문자·메일 붙여넣기"에 넣으세요. 아이폰의 글자 인식이 이 앱보다 훨씬 정확해요.'),
+    h('p', { style: 'font-size:12.5px;color:var(--bronze)' }, '가장 정확한 방법은 "아이폰으로 티켓 글자 스캔"이에요. 아이폰의 글자 인식이 이 앱의 사진 인식보다 훨씬 정확해요.'),
     h('div', { class: 'auto-btns' },
+      h('button', { type: 'button', class: 'btn solid', onclick: startScan }, '아이폰으로 티켓 글자 스캔'),
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
-      h('label', { class: 'btn solid' }, '티켓 사진으로 채우기', photoIn),
-      h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
+      h('label', { class: 'btn ghost' }, '티켓 사진으로 채우기', photoIn),
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; scanHelp.hidden = true; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
+    scanHelp,
     kopisSt, kopisList,
-    paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, ocrLines, rawBox);
+    paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, scanPhoto, ocrLines, rawBox);
 
   // 기본 정보
   const basic = h('div', { class: 'fgrid c3' },
