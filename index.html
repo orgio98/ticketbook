@@ -488,7 +488,7 @@ async function imgURL(ref) {
     if (!inflight.has(ref.id)) inflight.set(ref.id, fetchRemoteImg(ref).finally(() => inflight.delete(ref.id)));
     b = await inflight.get(ref.id);
   }
-  if (!b) return null;
+  if (!b) return ref.remote || null;
   const u = URL.createObjectURL(b); urls.set(ref.id, u); return u;
 }
 function imgEl(ref, alt) {
@@ -931,7 +931,8 @@ async function ocr(blob, onProg) {
 
 /* ───────── 공연 정보 (KOPIS) ───────── */
 const f8 = x => x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate());
-const posterURL = u => cfg.kopis ? cfg.kopis.replace(/\/+$/, '') + '/poster?u=' + encodeURIComponent(u) : u;
+const httpsURL = u => (u || '').replace(/^http:\/\//, 'https://');
+const posterURL = u => cfg.kopis ? cfg.kopis.replace(/\/+$/, '') + '/poster?u=' + encodeURIComponent(u) : httpsURL(u);
 async function kget(path, params) {
   const u = new URL(cfg.kopis.replace(/\/+$/, '') + path);
   for (const [k, v] of Object.entries(params || {})) if (v != null && v !== '') u.searchParams.set(k, v);
@@ -992,6 +993,75 @@ async function kopisDetail(id) {
   const x = await kget('/pblprfr/' + encodeURIComponent(id));
   const n = x.querySelector('db');
   return { id, title: tx(n, 'prfnm'), venue: tx(n, 'fcltynm'), cast: tx(n, 'prfcast'), crew: tx(n, 'prfcrew'), price: tx(n, 'pcseguidance'), poster: tx(n, 'poster'), genre: tx(n, 'genrenm'), times: tx(n, 'dtguidance') };
+}
+
+/* ───────── 내 공연 데이터 (musical-scheduler · classic-performance-schedule) ───────── */
+const SRC_BASE = /github\.io$/.test(location.hostname) ? location.origin : 'https://orgio98.github.io';
+const MY_SRC = {
+  musicals: ['/musical-scheduler/data/musicals.json', '/musical-scheduler/docs/data/musicals.json'],
+  casts: ['/musical-scheduler/data/casts.json', '/musical-scheduler/docs/data/casts.json'],
+  classical: ['/classic-performance-schedule/data/performances.json'],
+  venues: ['/classic-performance-schedule/data/venue_schedules.json']
+};
+const ymd = s => /^\d{8}$/.test(s || '') ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6) : (s || '').replace(/\./g, '-');
+const coreKey = s => normTitle((s || '').replace(/\[[^\]]*\]|\([^)]*\)|<[^>]*>|〈[^〉]*〉/g, m => /^[<〈]/.test(m) ? m.slice(1, -1) : ''));
+const sameShow = (a, b) => !!a && !!b && (a.includes(b) || b.includes(a));
+async function getJSON(paths) {
+  for (const path of paths) { try { const r = await fetch(SRC_BASE + path, { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch { /* 다음 주소 */ } }
+  return null;
+}
+let myDataP = null;
+function loadMyData() {
+  if (myDataP) return myDataP;
+  myDataP = Promise.all([getJSON(MY_SRC.musicals), getJSON(MY_SRC.casts), getJSON(MY_SRC.classical), getJSON(MY_SRC.venues)]).then(([m, c, cl, v]) => {
+    const list = [];
+    for (const x of (m || [])) list.push({ src: 'mine', id: x.id || ('m:' + x['공연명']), title: x['공연명'] || '', from: ymd(x['시작일']), to: ymd(x['종료일']), venue: x['공연장'] || '', poster: x['포스터'] || '', cast: (x['출연진'] || '').trim(), crew: '', price: x['티켓가격'] || '', times: x['공연시간'] || '', genre: '뮤지컬' });
+    const seen = new Set();
+    for (const x of ((cl && cl.performances) || [])) { seen.add(x.mt20id); list.push({ src: 'mine', id: x.mt20id, title: x.name || '', from: ymd(x.start_date), to: ymd(x.end_date), venue: x.facility_name || x.venue || '', poster: x.poster || '', cast: x.cast || '', crew: x.crew || '', price: x.price_text || '', times: x.schedule || '', genre: '서양음악(클래식)' }); }
+    for (const x of ((v && v.performances) || [])) { if (seen.has(x.id)) continue; list.push({ src: 'mine', id: x.id, title: x.name || '', from: ymd(x.start_date), to: ymd(x.end_date), venue: x.facility_name || x.venue || '', poster: '', cast: '', crew: '', price: '', times: x.time || '', genre: '서양음악(클래식)' }); }
+    const out = { list, casts: Array.isArray(c) ? c : [], ok: !!(m || cl || v), counts: { musical: (m || []).length, classical: list.length - (m || []).length } };
+    if (!out.ok) myDataP = null;
+    return out;
+  }).catch(() => { myDataP = null; return { list: [], casts: [], ok: false, counts: {} }; });
+  return myDataP;
+}
+async function findShows(title, date, venue, genre) {
+  const out = new Map();
+  const mine = await loadMyData();
+  const tk = coreKey(title), words = (title || '').split(/\s+/).map(normTitle).filter(w => w.length >= 2);
+  const vk = strip(venue || '').slice(0, 4);
+  const gk = { classical: '클래식', musical: '뮤지컬', play: '연극' }[genre];
+  const score = c => {
+    const ck = coreKey(c.title);
+    const ts = !tk ? 0 : sameShow(ck, tk) ? 3 : words.some(w => ck.includes(w)) ? 1 : 0;
+    const dOK = date && c.from && c.from <= date && date <= (c.to || c.from) ? 1 : 0;
+    const vOK = vk && strip(c.venue).includes(vk) ? 1 : 0;
+    const span = c.from && c.to ? (new Date(c.to) - new Date(c.from)) / 864e5 : 0;
+    return { ts, dOK, vOK, total: ts * 2 + dOK * 2 + vOK + (gk && (c.genre || '').includes(gk) ? 1 : 0) + (date && c.from === date ? 1 : 0) - (span > 31 ? 1 : 0) };
+  };
+  if (mine.ok) {
+    const scored = mine.list.map(c => [c, score(c)]).filter(([, sc]) => tk ? sc.ts > 0 : sc.vOK && sc.dOK);
+    if (tk && date) {
+      const seenT = new Set(scored.map(([c]) => coreKey(c.title)));
+      for (const x of mine.casts) {
+        const ck = coreKey(x['공연명']);
+        if (x['날짜'] !== date || !sameShow(ck, tk) || seenT.has(ck)) continue;
+        seenT.add(ck);
+        const c = { src: 'mine', id: 'cast:' + x['공연명'], title: x['공연명'], from: date, to: date, venue: '', poster: '', cast: '', crew: '', price: '', times: '', genre: '뮤지컬' };
+        scored.push([c, score(c)]);
+      }
+    }
+    const inDate = scored.filter(([, sc]) => sc.dOK);
+    (inDate.length ? inDate : scored).sort((a, b) => b[1].total - a[1].total).slice(0, 12).forEach(([c]) => out.set(c.id, c));
+  }
+  let kopisErrSeen = null;
+  if (cfg.kopis && out.size < 3) {
+    try { for (const c of await kopisSearch(title, date, venue, genre)) if (!out.has(c.id)) out.set(c.id, Object.assign(c, { src: 'kopis', from: kdate(c.from), to: kdate(c.to) })); }
+    catch (e) { kopisErrSeen = e; }
+  }
+  if (!out.size && kopisErrSeen) throw kopisErrSeen;
+  if (!out.size && !mine.ok && !cfg.kopis) { const e = new Error('nodata'); e.nodata = true; throw e; }
+  return [...out.values()];
 }
 
 /* ───────── 편집 ───────── */
@@ -1077,31 +1147,31 @@ function openEditor(src, genreHint) {
   let people = [];
   async function kopisFind() {
     kopisList.textContent = '';
-    if (!cfg.kopis) { kopisSt.textContent = ''; kopisSt.append('설정에서 공연 정보 서버 주소를 먼저 넣어 주세요. ', h('button', { type: 'button', class: 'linkbtn', onclick: openSettings }, '설정 열기')); return; }
     if (d.genre === 'exhibit') { kopisSt.textContent = '전시는 공연예술통합전산망(KOPIS)에 없어서 불러올 수 없어요.'; return; }
     const title = F.title.value.trim(), date = F.date.value || todayStr(), venue = F.venue.value.trim();
     if (!title && !venue) { kopisSt.textContent = '공연명이나 공연장을 먼저 적어 주세요. 날짜와 공연장만 있어도 찾을 수 있어요.'; F.title.focus(); return; }
     kopisSt.textContent = '공연 정보를 찾는 중…';
     try {
-      const list = await kopisSearch(title, date, venue, d.genre);
-      if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나, 날짜를 확인한 뒤 다시 찾아보세요.'; return; }
+      const list = await findShows(title, date, venue, d.genre);
+      if (!list.length) { kopisSt.textContent = cfg.kopis ? '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나, 날짜를 확인한 뒤 다시 찾아보세요.' : '찾지 못했어요. 공연명을 핵심 단어만 짧게 적어 보세요. 내 공연 데이터에는 지금 공연 중이거나 예정인 공연만 있어서, 지난 공연은 설정에서 KOPIS 중계 서버를 연결해야 찾을 수 있어요.'; return; }
       kopisSt.textContent = `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
       list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i', onclick: () => kopisPick(c) },
         c.poster ? h('img', { src: posterURL(c.poster), alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
         h('span', null, h('b', null, c.title), h('small', null, [venueName(c.venue), c.from === c.to ? c.from : `${c.from} ~ ${c.to}`, c.genre].filter(Boolean).join(' · '))))));
-    } catch (e) { kopisSt.textContent = kopisErr(e); }
+    } catch (e) { kopisSt.textContent = e.nodata ? '내 공연 데이터(musical-scheduler, classic-performance-schedule)를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : kopisErr(e); }
   }
   async function kopisPick(c) {
     kopisList.textContent = ''; kopisSt.textContent = '상세 정보를 불러오는 중…';
-    try { await applyKopis(await kopisDetail(c.id)); } catch (e) { kopisSt.textContent = kopisErr(e); }
+    try { await applyKopis(c.src === 'mine' ? c : await kopisDetail(c.id)); } catch (e) { kopisSt.textContent = kopisErr(e); }
   }
   const markAuto = el => el.parentNode.classList.add('auto');
   async function applyKopis(k) {
-    const done = [];
+    const done = []; let extra = '';
+    k = Object.assign({ title: '', venue: '', cast: '', crew: '', price: '', poster: '', genre: '', times: '' }, k);
     const g = kopisGenre(k.genre);
     if (g && !genreTouched && g !== d.genre) { d.genre = g; drawG(); applyGenre(); done.push('카테고리'); }
     const set = (key, val, label) => { if (!val) return; const el = F[key]; if (el.value && !el.parentNode.classList.contains('auto')) return; el.value = val; markAuto(el); done.push(label); };
-    set('title', k.title, G[d.genre].title);
+    set('title', k.title.replace(/\s*\[[^\]]*\]/g, '').replace(/\s*\((?:musical|뮤지컬)[^)]*\)/i, '').trim(), G[d.genre].title);
     set('venue', venueName(k.venue), G[d.genre].venue);
     const times = [...new Set((k.times.match(/\d{1,2}:\d{2}/g) || []).map(t => t.padStart(5, '0')))];
     if (times.length === 1) set('time', times[0], '시간');
@@ -1120,14 +1190,32 @@ function openEditor(src, genreHint) {
       const cond = (k.crew.match(/지휘\s*[:：]?\s*([^,\n]+)/) || k.cast.match(/지휘\s*[:：]\s*([^,\n]+)/) || [])[1];
       if (cond && !cIn.conductor.value) { cIn.conductor.value = cond.trim(); markAuto(cIn.conductor); done.push('지휘자'); }
     }
+    if (d.genre === 'musical' || d.genre === 'play') {
+      const mine = await loadMyData();
+      const key = coreKey(k.title || F.title.value), day = F.date.value;
+      const rows = mine.casts.filter(x => x['날짜'] === day && sameShow(coreKey(x['공연명']), key));
+      if (rows.length) {
+        const slots = [...new Set(rows.map(x => x['회차']))].sort();
+        let t = F.time.value;
+        if (!t && slots.length === 1) { F.time.value = t = slots[0]; markAuto(F.time); if (!done.includes('시간')) done.push('시간'); }
+        const pick = rows.filter(x => x['회차'] === t);
+        if (pick.length && !castEd.get().length) { pick.forEach(x => castEd.add({ role: x['배역'], actor: x['배우'] })); done.push('그날 캐스팅'); }
+        else if (!pick.length && slots.length > 1) extra = ` 이 날은 ${slots.join(', ')} 회차가 있어요. 시작 시간을 고른 뒤 다시 불러오면 그 회차 캐스팅이 채워져요.`;
+      }
+    }
     drawChips();
     if (!d.media.poster.length && k.poster) {
-      try {
-        const r = await fetch(posterURL(k.poster));
-        if (r.ok) { const sm = await shrink(await r.blob(), 1400, 0.85); const id = uid(); await IDB.put(id, sm.blob); d.media.poster.push({ id, w: sm.w, h: sm.h }); added.push(id); drawSlot('poster'); done.push('포스터'); }
-      } catch { /* 포스터 없이 진행 */ }
+      let ok = false;
+      if (cfg.kopis) {
+        try {
+          const r = await fetch(posterURL(k.poster));
+          if (r.ok) { const sm = await shrink(await r.blob(), 1400, 0.85); const id = uid(); await IDB.put(id, sm.blob); d.media.poster.push({ id, w: sm.w, h: sm.h }); added.push(id); ok = true; }
+        } catch { /* 주소로 저장 */ }
+      }
+      if (!ok) d.media.poster.push({ id: uid(), remote: httpsURL(k.poster) });
+      drawSlot('poster'); done.push('포스터');
     }
-    kopisSt.textContent = (done.length ? `공연 정보에서 ${done.join(', ')}을(를) 채웠어요.` : '공연 정보를 불러왔지만 새로 채울 칸이 없었어요.') + (people.length ? ' 출연진은 아래에서 골라 주세요.' : '');
+    kopisSt.textContent = (done.length ? `공연 정보에서 ${done.join(', ')}을(를) 채웠어요.` : '공연 정보를 불러왔지만 새로 채울 칸이 없었어요.') + (people.length ? ' 출연진은 아래에서 골라 주세요.' : '') + extra;
   }
   function drawChips() {
     chipsC.hidden = chipsS.hidden = true; chipsC.textContent = chipsS.textContent = '';
@@ -1151,7 +1239,7 @@ function openEditor(src, genreHint) {
   }
   const autoCard = h('div', { class: 'auto-card' },
     h('h2', null, '자동으로 채우기'),
-    h('p', null, '공연명이나 공연장을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
+    h('p', null, '공연명(또는 날짜와 공연장)을 적고 "공연 정보 불러오기"를 누르면 출연진·공연장·포스터를 가져와요. 티켓 사진이나 예매 문자로는 날짜·좌석·가격을 채울 수 있어요.'),
     h('div', { class: 'auto-btns' },
       h('button', { type: 'button', class: 'btn burg', onclick: kopisFind }, '공연 정보 불러오기'),
       h('label', { class: 'btn solid' }, '티켓 사진으로 채우기', photoIn),
@@ -1313,7 +1401,9 @@ function openSettings() {
     await sync(true);
   };
   const kIn = h('input', { id: 's-kopis', value: cfg.kopis, placeholder: 'https://ticketbook-kopis.○○○.workers.dev', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: 'url' });
-  const kSt = h('p', { class: 'st-line' }, cfg.kopis ? '서버 주소가 저장되어 있어요.' : '아직 연결하지 않았어요.');
+  const kSt = h('p', { class: 'st-line' }, cfg.kopis ? 'KOPIS 중계 서버 주소가 저장되어 있어요.' : 'KOPIS 중계 서버: 연결 안 함 (선택)');
+  const mySt = h('p', { class: 'st-line' }, '내 공연 데이터를 확인하는 중…');
+  loadMyData().then(m => { mySt.textContent = m.ok ? `내 공연 데이터: 뮤지컬 ${m.counts.musical}편 · 클래식 ${m.counts.classical}편 · 회차별 캐스팅 ${m.casts.length}건` : '내 공연 데이터를 불러오지 못했어요. 앱을 orgio98.github.io에서 열었는지 확인해 주세요.'; });
   const kSave = async () => {
     cfg.kopis = kIn.value.trim().replace(/\/+$/, ''); saveCfg();
     if (!cfg.kopis) { kSt.textContent = '서버 주소를 지웠어요.'; return; }
@@ -1356,9 +1446,11 @@ function openSettings() {
           h('li', null, '만들어진 토큰을 위 칸에 붙여 넣습니다. 토큰은 이 기기에만 저장돼요.')))),
     h('section', { class: 'e-sec' }, h('h2', null, '공연 정보', h('span', { class: 'en' }, 'KOPIS')),
       h('div', { class: 'set' },
-        h('p', null, '공연예술통합전산망(KOPIS)에서 출연진·공연장·포스터를 불러옵니다. 저장소의 worker.js로 만든 중계 서버 주소를 넣어 주세요.'),
+        h('p', null, '뮤지컬 스케줄러와 클래식 공연 일정 앱이 매일 모아 두는 공연 데이터를 그대로 씁니다. 따로 설정할 것은 없어요.'),
+        mySt,
+        h('p', null, '그 데이터에는 지금 공연 중이거나 예정인 공연만 있어요. 지난 공연까지 찾으려면 저장소의 worker.js로 KOPIS 중계 서버를 만들어 주소를 넣으세요 (기존 KOPIS 키를 그대로 써도 됩니다). 선택 사항이에요.'),
         kSt,
-        h('div', { class: 'fld' }, h('label', { for: 's-kopis' }, '중계 서버 주소'), kIn),
+        h('div', { class: 'fld' }, h('label', { for: 's-kopis' }, 'KOPIS 중계 서버 주소 (선택)'), kIn),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn burg', type: 'button', onclick: kSave }, '저장하고 확인')))),
     h('section', { class: 'e-sec' }, h('h2', null, '백업', h('span', { class: 'en' }, 'Backup')),
       h('div', { class: 'set' },
