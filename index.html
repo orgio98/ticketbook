@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나의 티켓북</title>
+<meta name="claude:search" content="클래식, 뮤지컬, 연극, 전시 관람 기록을 잡지 같은 앨범으로 모으는 티켓북 앱. 포스터 중심 앨범형, 실물 티켓 컬렉션형, 간결한 목록형으로 보고 장르·연도·공연장·별점·관람 예정으로 거른다. 티켓 사진이나 예매 문자에서 날짜·좌석·가격을 읽어 채운다. 아이보리 바탕에 명조체 제목의 에디토리얼 관람 일지.">
+<meta name="theme-color" content="#f5efe4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="티켓북">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<style>
+/* Editorial Album — 아이보리 종이 위에 넉넉한 여백, 명조 제목과 고딕 본문, 장르색은 띠와 표지에만 쓴다. */
+:root{
+  --paper:#f5efe4;--paper2:#ebe2d2;--card:#fbf8f2;--ink:#24211f;--ink2:#4b4540;--mute:#857a6f;--rule:#d8cbb7;
+  --bronze:#93633a;--burg:#6b1e2b;
+  --serif:"Noto Serif KR","AppleMyungjo","Nanum Myeongjo",serif;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --latin:"Cormorant Garamond","Noto Serif KR",Georgia,serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:var(--paper);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+body.locked{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-family:var(--latin);font-variant-numeric:lining-nums tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.page{max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) max(20px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 120px) max(20px,env(safe-area-inset-left))}
+@media(min-width:768px){.page{padding-left:max(44px,env(safe-area-inset-left));padding-right:max(44px,env(safe-area-inset-right))}}
+.mast{position:relative;padding:6px 0 22px;border-bottom:1px solid var(--ink)}
+.mast::after{content:"";position:absolute;left:0;right:0;bottom:-5px;border-bottom:1px solid var(--ink)}
+.mast-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.over{margin:0;font:600 11.5px/1.2 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--bronze)}
+.mast-act{display:flex;align-items:center;gap:10px}
+.sync{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute);background:none;border:0;padding:6px 0}
+.sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--rule)}
+.sync[data-s="ok"]::before{background:#4f7a5a}.sync[data-s="busy"]::before{background:var(--bronze)}.sync[data-s="error"]::before{background:#b23a3a}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--card);display:inline-grid;place-items:center;padding:0}
+.icon-btn svg{width:19px;height:19px}
+@media(max-width:480px){.over{font-size:10px;letter-spacing:.16em}.over span{display:block;margin-top:4px}}
+.mast h1{margin:20px 0 8px;font:700 clamp(42px,9vw,78px)/1.04 var(--serif);letter-spacing:-.025em}
+.dek{margin:0;color:var(--ink2);font-size:15px}
+.dek .num{font-size:19px;font-weight:600;color:var(--ink);margin:0 1px}
+</style>
+<div class="page">
+<header class="mast">
+  <div class="mast-top">
+    <p class="over">The Ticket Album · <span id="vol">Vol.</span></p>
+    <div class="mast-act">
+      <button class="sync" id="sync-state" type="button" data-s="local">이 기기에만 저장</button>
+      <button class="icon-btn" id="btn-settings" type="button" aria-label="설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+  <h1>나의 티켓북</h1>
+  <p class="dek" id="dek"></p>
+</header>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:26px 0 14px}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:999px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;padding:7px 15px;border-radius:999px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.seg.thin{border-color:var(--rule)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--card);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--ink2)}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--g,var(--ink))}
+.chip i{font-style:normal;font-family:var(--latin);font-size:15px;color:var(--mute)}
+.chip[aria-pressed="true"]{background:var(--g,var(--ink));border-color:var(--g,var(--ink));color:#fbf6ec}
+.chip[aria-pressed="true"] .dot{background:#fbf6ec}.chip[aria-pressed="true"] i{color:rgba(251,246,236,.75)}
+.selects{display:flex;gap:8px;margin-top:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.selects::-webkit-scrollbar{display:none}
+.sel{flex:none}
+.qrow{display:flex;gap:10px;align-items:center;margin-top:10px}
+.sel{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;border:1px solid var(--rule);border-radius:999px;background:var(--card);padding:0 30px 0 14px;max-width:100%}
+.sel span{font-size:12px;color:var(--mute);white-space:nowrap}
+.sel select{appearance:none;-webkit-appearance:none;border:0;background:none;font-size:16px;min-width:0;max-width:190px;padding:0;color:var(--ink)}
+.sel::after{content:"";position:absolute;right:14px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--ink2);border-bottom:1.5px solid var(--ink2);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.sel.on{border-color:var(--bronze);background:#f4e8d6}
+.search{flex:1 1 auto;min-width:0;height:40px;border:1px solid var(--rule);border-radius:999px;background:var(--card);padding:0 16px;font-size:16px}
+.search::placeholder{color:#a3978b}
+.linkbtn{background:none;border:0;padding:6px 4px;color:var(--bronze);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.banner{margin:22px 0 0;padding:12px 16px;border:1px dashed var(--bronze);color:var(--ink2);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+</style>
+<nav class="ctrl" aria-label="보기와 필터">
+  <div class="seg" id="view-seg" role="group" aria-label="보기 방식">
+    <button type="button" data-v="album">앨범형</button>
+    <button type="button" data-v="ticket">티켓형</button>
+    <button type="button" data-v="list">목록형</button>
+  </div>
+  <div class="seg thin" id="status-seg" role="group" aria-label="관람 상태">
+    <button type="button" data-s="all">전체</button>
+    <button type="button" data-s="done">관람 완료</button>
+    <button type="button" data-s="upcoming">관람 예정</button>
+  </div>
+</nav>
+<div class="chips" id="genre-chips" role="group" aria-label="장르"></div>
+<div class="selects">
+  <label class="sel" id="w-year"><span>연도</span><select id="f-year"></select></label>
+  <label class="sel" id="w-venue"><span>공연장</span><select id="f-venue"></select></label>
+  <label class="sel" id="w-rating"><span>별점</span><select id="f-rating"></select></label>
+</div>
+<div class="qrow">
+  <input class="search" id="f-q" type="search" placeholder="제목, 출연진, 작가로 찾기" aria-label="기록 찾기">
+  <button class="linkbtn" id="f-reset" type="button" hidden>필터 지우기</button>
+</div>
+<div class="banner" id="sample-banner" hidden>
+  <span>지금 보이는 5편은 예시입니다. 첫 기록을 남기면 사라져요.</span>
+  <button class="linkbtn" type="button" id="sample-add">첫 기록 남기기</button>
+</div>
+
+<style>
+.sec-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:46px 0 20px;padding-top:12px;border-top:1px solid var(--ink)}
+.sec-head .big{font:500 46px/1 var(--latin);letter-spacing:-.01em}
+.sec-head .big.it{font-style:italic;font-size:40px}
+.sec-head .lbl{font:600 12px var(--sans);letter-spacing:.18em;color:var(--mute)}
+.sec-head .cnt{margin-left:auto;font-size:13px;color:var(--mute)}
+.empty{margin:60px 0;text-align:center;color:var(--mute)}
+.kick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px;font:600 11.5px/1.4 var(--sans);letter-spacing:.14em;color:var(--gt)}
+.badge{display:inline-block;letter-spacing:0;font-weight:600;font-size:11px;line-height:1.5;padding:0 6px;border:1px solid currentColor;border-radius:3px}
+.badge.soon{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.badge.ex{color:var(--mute)}
+.stars{color:var(--bronze);letter-spacing:2px;font-size:13px;line-height:1.4}
+.hit{display:block;width:100%;padding:0;border:0;background:none;text-align:left;color:inherit}
+/* 앨범형 */
+.album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 18px}
+@media(min-width:700px){.album{grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 28px}}
+@media(min-width:1020px){.album{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cover{position:relative;aspect-ratio:3/4;background:var(--paper2);overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 30px -22px rgba(50,30,10,.55)}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.typo{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:16px 14px;background:var(--g);color:#fbf6ec;box-shadow:inset 0 0 0 7px var(--g),inset 0 0 0 8px rgba(255,255,255,.32)}
+.typo .en{font:500 italic 15px/1 var(--latin);opacity:.8}
+.typo .t{font:700 clamp(17px,3.2vw,24px)/1.3 var(--serif)}
+.typo .d{font:500 14px/1 var(--latin);letter-spacing:.1em;opacity:.85}
+.cap{padding-top:13px}
+.cap h3{margin:0;font:700 17px/1.38 var(--serif)}
+.cap .meta{margin:5px 0 0;font-size:13px;color:var(--mute)}
+.cap .stars{margin-top:5px}
+.al.lead{grid-column:1/-1}
+.al.lead .cover{aspect-ratio:4/5}
+.al.lead .cap h3{font-size:clamp(25px,4.4vw,38px);line-height:1.25;margin-top:4px}
+.al.lead .quote{margin:14px 0 0;padding-left:14px;border-left:3px solid var(--g);font:400 17px/1.65 var(--serif);color:var(--ink2)}
+.al.lead .typo .t{font-size:clamp(26px,5vw,44px)}
+@media(min-width:700px){
+  .al.lead .hit{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;align-items:end}
+  .al.lead .cap{padding:0 0 10px}
+}
+/* 티켓형 */
+.tix{display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
+@media(min-width:700px){.tix{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px}}
+@media(min-width:1050px){.tix{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mount{position:relative;margin:0;padding:14px 14px 12px;background:var(--card);box-shadow:0 1px 0 rgba(0,0,0,.05),0 16px 26px -20px rgba(50,30,10,.6);transform:rotate(var(--r,0deg))}
+.mount::before,.mount::after{content:"";position:absolute;width:30px;height:30px;z-index:1}
+.mount::before{top:6px;left:6px;background:linear-gradient(135deg,#cdb995 50%,transparent 50%)}
+.mount::after{bottom:6px;right:6px;background:linear-gradient(-45deg,#cdb995 50%,transparent 50%)}
+.mount img{display:block;width:100%;max-height:380px;object-fit:contain;background:var(--paper2)}
+.mount figcaption{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:13px;color:var(--ink2)}
+.mount figcaption b{font:700 14.5px/1.4 var(--serif);color:var(--ink)}
+.pt{display:grid;grid-template-columns:minmax(0,1fr) 88px;background:var(--card);border:1px solid var(--rule);border-top:6px solid var(--g);box-shadow:0 16px 26px -22px rgba(50,30,10,.6)}
+.pt-main{padding:15px 18px 16px;min-width:0}
+.admit{font:600 10.5px/1.4 var(--sans);letter-spacing:.26em;color:var(--gt);margin:0 0 8px}
+.pt h3{margin:0 0 12px;font:700 19px/1.35 var(--serif)}
+.pt dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:0;font-size:13.5px}
+.pt dt{font-size:10.5px;letter-spacing:.14em;color:var(--mute)}
+.pt dd{margin:0}
+.pt-stub{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 4px;border-left:2px dashed var(--rule);text-align:center}
+.pt-stub::before,.pt-stub::after{content:"";position:absolute;left:-10px;width:18px;height:18px;border-radius:50%;background:var(--paper)}
+.pt-stub::before{top:-13px}.pt-stub::after{bottom:-10px}
+.pt-stub .mo{font:600 13px var(--latin);letter-spacing:.18em;color:var(--gt)}
+.pt-stub .dd{font:600 40px/1 var(--latin)}
+.pt-stub .no{font:500 12px var(--latin);color:var(--mute);margin-top:6px}
+/* 목록형 */
+.list{border-top:1px solid var(--ink)}
+.row{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--rule)}
+.r-date{font:500 21px/1 var(--latin)}
+.r-date small{display:block;margin-top:4px;font:500 11.5px var(--sans);color:var(--mute)}
+.r-g{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--gt);font-weight:600}
+.r-g::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g)}
+.r-t{display:block;font:700 16px/1.4 var(--serif);margin:2px 0}
+.r-v{font-size:13px;color:var(--mute)}
+.r-right{text-align:right;font-size:13px}
+@media(min-width:760px){
+  .row{grid-template-columns:84px minmax(0,1fr) 120px}
+  .r-body{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,210px);gap:16px;align-items:center}
+  .r-t{margin:0}
+}
+</style>
+<main id="content" aria-live="polite"></main>
+</div>
+
+<style>
+.fab{position:fixed;z-index:20;right:max(18px,calc(env(safe-area-inset-right) + 12px));bottom:calc(env(safe-area-inset-bottom) + 18px);display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:15px 22px;background:var(--burg);color:#fbf6ec;font-weight:600;font-size:15.5px;box-shadow:0 14px 26px -12px rgba(107,30,43,.7)}
+.fab svg{width:18px;height:18px}
+.toast{position:fixed;z-index:90;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translateX(-50%);max-width:min(92vw,520px);background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:999px;font-size:14px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.ov{position:fixed;inset:0;z-index:50;background:var(--paper);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ov-bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:rgba(245,239,228,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.ov-bar .ttl{font:700 16px var(--serif);text-align:center;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-bar .side{display:flex;gap:8px;min-width:72px}
+.ov-bar .side.r{justify-content:flex-end}
+.ov-body{max-width:860px;margin:0 auto;padding:26px max(20px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 70px) max(20px,env(safe-area-inset-left))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--ink);background:none;border-radius:999px;padding:8px 16px;font-size:14.5px;font-weight:500;white-space:nowrap;color:var(--ink)}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.burg{background:var(--burg);border-color:var(--burg);color:#fbf6ec}
+.btn.ghost{border-color:var(--rule);background:var(--card)}
+.btn.danger{border-color:var(--burg);color:var(--burg)}
+.btn.armed{background:var(--burg);color:#fbf6ec}
+.btn:disabled{opacity:.5}
+</style>
+<button class="fab" id="fab" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>기록하기</button>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<style>
+/* 상세 */
+.d-hero{margin:0 0 26px;background:var(--paper2);display:grid;place-items:center;box-shadow:0 20px 34px -26px rgba(50,30,10,.6)}
+.d-hero img{display:block;max-width:100%;max-height:72vh;object-fit:contain}
+.d-hero .typo{position:relative;inset:auto;width:100%;min-height:300px;padding:28px 26px}
+.d-hero .typo .t{font-size:clamp(30px,6vw,50px)}
+.d-title{margin:4px 0 8px;font:700 clamp(30px,6vw,50px)/1.2 var(--serif);letter-spacing:-.02em}
+.d-sub{margin:0;color:var(--ink2);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin:24px 0 0;padding:18px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--rule)}
+@media(min-width:700px){.facts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.facts dt{font-size:11px;letter-spacing:.16em;color:var(--mute);margin-bottom:3px}
+.facts dd{margin:0;font-size:15px}
+.pull{margin:34px 0;padding:4px 0 4px 20px;border-left:3px solid var(--g);font:600 clamp(21px,3.8vw,29px)/1.55 var(--serif)}
+.review{font:400 17px/1.95 var(--serif);color:var(--ink2);max-width:66ch}
+.review p{margin:0 0 1em}
+.review p:first-child::first-letter{float:left;font:700 3.2em/.9 var(--serif);color:var(--g);margin:.08em .12em 0 0}
+.d-sec{margin-top:46px}
+.d-sec>h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 16px;padding-top:12px;border-top:1px solid var(--ink);font:700 20px/1.3 var(--serif)}
+.d-sec>h2 .en{font:500 italic 18px var(--latin);color:var(--bronze)}
+.prog{list-style:none;margin:0;padding:0;counter-reset:p}
+.prog li{counter-increment:p;display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 10px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.prog li::before{content:counter(p,upper-roman);font:500 18px var(--latin);color:var(--bronze)}
+.prog .cmp{font-size:12px;letter-spacing:.14em;color:var(--mute)}
+.prog .pc{font:700 17px/1.4 var(--serif)}
+.prog .pn{grid-column:2;white-space:pre-wrap;color:var(--ink2);font-size:15px}
+.castb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:700px){.castb{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.castb div{background:var(--card);border:1px solid var(--rule);border-top:3px solid var(--g);padding:12px 14px}
+.castb .role{font-size:12px;color:var(--mute)}
+.castb .act{font:700 18px/1.35 var(--serif)}
+.castb .cnt{font-size:12px;color:var(--bronze);margin-top:2px}
+.pre{white-space:pre-wrap;color:var(--ink2);margin:0}
+.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px 16px;margin:0}
+.kv dt{color:var(--mute);font-size:14px}.kv dd{margin:0}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{border-bottom:1px solid var(--rule)}
+.hist button{display:flex;gap:14px;align-items:baseline;width:100%;padding:11px 0;border:0;background:none;text-align:left}
+.hist .n{font:600 14px var(--sans);color:var(--gt);min-width:48px}
+.hist .cur{font-weight:700}
+.goods{width:100%;border-collapse:collapse;font-size:15px}
+.goods td{padding:10px 0;border-bottom:1px solid var(--rule)}
+.goods td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.goods tr.sum td{border-bottom:0;font-weight:600}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip button{flex:none;width:clamp(130px,34vw,230px);aspect-ratio:3/4;padding:0;border:0;background:var(--paper2);scroll-snap-align:start;overflow:hidden}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.d-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:50px;padding-top:20px;border-top:1px solid var(--rule)}
+.lb{position:fixed;inset:0;z-index:80;background:rgba(22,18,16,.95);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 64px)}
+.lb img{max-width:100%;max-height:100%;object-fit:contain}
+.lb .x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:16px;color:#fff;border-color:rgba(255,255,255,.5)}
+.lb .nav{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 14px);left:0;right:0;display:flex;justify-content:center;gap:14px;color:#ddd;align-items:center;font-size:14px}
+.lb .nav .btn{color:#fff;border-color:rgba(255,255,255,.5)}
+</style>
+<div class="ov" id="ov-detail" hidden role="dialog" aria-modal="true" aria-label="관람 기록"></div>
+
+<style>
+/* 편집 */
+.e-sec{margin-top:34px}
+.e-sec>h2{display:flex;align-items:baseline;gap:10px;margin:0 0 14px;padding-top:10px;border-top:1px solid var(--ink);font:700 18px var(--serif)}
+.e-sec>h2 .en{font:500 italic 16px var(--latin);color:var(--bronze)}
+.e-sec>h2 small{margin-left:auto;font:400 12.5px var(--sans);color:var(--mute)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fgrid .full{grid-column:1/-1}
+@media(min-width:700px){.fgrid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld>label,.fld>.lab{font-size:13px;font-weight:500;color:var(--ink2)}
+.fld input,.fld textarea,.rows input,.rows textarea,.auto-card textarea,.set input{width:100%;min-width:0;min-height:46px;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:11px 13px;font-size:16px;-webkit-appearance:none;appearance:none}
+.fld textarea{min-height:120px;resize:vertical;line-height:1.7}
+.fld input::placeholder,.fld textarea::placeholder,.rows input::placeholder,.rows textarea::placeholder{color:#aa9e92}
+.fld.auto input,.fld.auto textarea{border-color:var(--bronze);background:#f6ead6}
+.fld.auto>label::after{content:"자동 입력 · 확인해 주세요";margin-left:8px;font-size:11px;color:var(--bronze)}
+.gpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.gpick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--rule);background:var(--card);border-radius:10px;font-size:14px;color:var(--ink2)}
+.gpick button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--g)}
+.gpick button[aria-pressed="true"]{background:var(--g);border-color:var(--g);color:#fbf6ec}
+.gpick button[aria-pressed="true"]::before{background:#fbf6ec}
+.rows .rw{display:grid;gap:8px;padding:10px 0;border-bottom:1px dashed var(--rule);align-items:start}
+.rows .rw textarea{grid-column:1/-1;min-height:70px}
+.rows .rm{width:40px;height:46px;border:1px solid var(--rule);background:none;border-radius:10px;font-size:20px;color:var(--mute)}
+.add-row{width:100%;margin-top:10px;padding:11px;border:1px dashed var(--bronze);background:none;border-radius:10px;color:var(--bronze);font-size:14.5px}
+.rate{display:flex;gap:4px}
+.rate button{border:0;background:none;padding:2px 4px;font-size:34px;line-height:1;color:#d6c7b0}
+.rate button.on{color:var(--bronze)}
+.mslot{margin-top:18px}
+.mslot .lab{display:block;font-size:13px;font-weight:500;color:var(--ink2);margin-bottom:8px}
+.mslot .lab small{color:var(--mute);font-weight:400;margin-left:6px}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px}
+.th{position:relative;width:98px;height:124px;background:var(--paper2);overflow:hidden;border-radius:6px;border:1px solid var(--rule)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;border:0;border-radius:999px;background:rgba(36,33,31,.78);color:#fff;font-size:12px;line-height:1;padding:6px 8px}
+.th .x{top:5px;right:5px;width:26px;height:26px;padding:0;font-size:16px}
+.th .st{bottom:5px;left:5px}
+.th .st.on{background:var(--bronze)}
+.th .rd{bottom:5px;right:5px}
+.addimg{position:relative;width:98px;height:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px dashed var(--bronze);border-radius:6px;color:var(--bronze);font-size:13px;text-align:center}
+.addimg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.addimg svg{width:22px;height:22px}
+.auto-card{background:var(--card);border:1px solid var(--rule);border-left:3px solid var(--bronze);padding:16px 16px 14px}
+.auto-card h2{margin:0 0 4px;font:700 17px var(--serif)}
+.auto-card p{margin:0 0 12px;font-size:13.5px;color:var(--ink2)}
+.auto-btns{display:flex;flex-wrap:wrap;gap:8px}
+.auto-btns label.btn{position:relative;overflow:hidden}
+.auto-btns label.btn input{position:absolute;inset:0;opacity:0}
+.auto-card textarea{margin-top:12px;min-height:130px}
+.auto-st{margin:10px 0 0;font-size:13.5px;color:var(--bronze);min-height:1.2em}
+.auto-card details{margin-top:8px;font-size:13px;color:var(--mute)}
+.auto-card pre{white-space:pre-wrap;font:12.5px/1.5 var(--sans);max-height:200px;overflow:auto;background:var(--paper);padding:10px}
+.err{color:#a3262f;font-size:14px;margin:14px 0 0;min-height:1em}
+/* 설정 */
+.set{display:flex;flex-direction:column;gap:12px}
+.set p{margin:0;color:var(--ink2);font-size:14.5px}
+.set ol{margin:0;padding-left:20px;color:var(--ink2);font-size:14.5px;line-height:1.8}
+.set code{font-size:13px;background:var(--paper2);padding:1px 5px;border-radius:4px}
+.set .st-line{padding:12px 14px;background:var(--card);border:1px solid var(--rule);font-size:14px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<div class="ov" id="ov-edit" hidden role="dialog" aria-modal="true" aria-label="기록 편집"></div>
+<div class="ov" id="ov-settings" hidden role="dialog" aria-modal="true" aria-label="설정"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────── 기본 도구 ───────── */
+const $ = s => document.querySelector(s);
+function h(tag, a, ...kids) {
+  const e = document.createElement(tag);
+  if (a) for (const [k, v] of Object.entries(a)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k === 'value') e.value = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of kids.flat(9)) { if (c == null || c === false) continue; e.append(c instanceof Node ? c : String(c)); }
+  return e;
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clone = o => JSON.parse(JSON.stringify(o));
+const WD = ['일','월','화','수','목','금','토'];
+const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const won = n => (n === '' || n == null || isNaN(n)) ? '' : Number(n).toLocaleString('ko-KR') + '원';
+const pad = n => String(n).padStart(2, '0');
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function dparts(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; const y = +m[1], mo = +m[2], d = +m[3]; return { y, mo, d, w: WD[new Date(y, mo - 1, d).getDay()] }; }
+function when(t) { return new Date((t.date || '1970-01-01') + 'T' + (t.time || '23:59') + ':00'); }
+const isUpcoming = t => when(t).getTime() > Date.now();
+const byAsc = (a, b) => when(a) - when(b);
+const byDesc = (a, b) => when(b) - when(a);
+function fmtDate(t, long) { const p = dparts(t.date); if (!p) return ''; return long ? `${p.y}년 ${p.mo}월 ${p.d}일 (${p.w})` : `${p.y}.${pad(p.mo)}.${pad(p.d)} (${p.w})`; }
+function fmtTime(s) { if (!s) return ''; const [H, M] = s.split(':').map(Number); return (H < 12 ? '오전 ' : '오후 ') + ((H % 12) || 12) + ':' + pad(M); }
+function dday(t) { const a = new Date(); a.setHours(0,0,0,0); const b = new Date(t.date + 'T00:00:00'); const n = Math.round((b - a) / 864e5); return n === 0 ? 'D-DAY' : 'D-' + n; }
+let toastT = null;
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+
+/* ───────── 장르 ───────── */
+const G = {
+  classical: { name: '클래식', en: 'Classical', color: '#6b1e2b', text: '#6b1e2b', title: '공연명', venue: '공연장', seat: '좌석', admit: 'CONCERT' },
+  musical:   { name: '뮤지컬', en: 'Musical',   color: '#b08a3e', text: '#7f5f1d', title: '작품명', venue: '공연장', seat: '좌석', admit: 'MUSICAL' },
+  play:      { name: '연극',   en: 'Theatre',   color: '#2d4a3a', text: '#2d4a3a', title: '작품명', venue: '극장', seat: '좌석', admit: 'THEATRE' },
+  exhibit:   { name: '전시',   en: 'Exhibition',color: '#23355a', text: '#23355a', title: '전시명', venue: '전시장', seat: '회차·입장권', admit: 'EXHIBITION' },
+  etc:       { name: '기타',   en: 'Other',     color: '#77726c', text: '#5f5a55', title: '제목', venue: '장소', seat: '좌석·회차', admit: 'ADMIT ONE' }
+};
+const GKEYS = Object.keys(G);
+const gv = g => `--g:${(G[g] || G.etc).color};--gt:${(G[g] || G.etc).text}`;
+const REVISIT = { yes: '꼭 다시 보고 싶다', maybe: '기회가 되면', no: '한 번이면 충분' };
+const VENDORS = ['NOL 티켓(인터파크)', '예스24', '티켓링크', '멜론티켓', '예술의전당', '세종문화티켓', '네이버 예약', '현장 구매', '초대'];
+const SLOTS = [['ticket', '티켓', '실물 사진 또는 모바일 티켓 캡처'], ['photos', '커튼콜 · 포토존', '공연·전시 사진'], ['program', '프로그램북 · 리플렛 표지', '앨범 표지로 먼저 쓰여요']];
+
+function blank(genre) {
+  return {
+    id: uid(), createdAt: Date.now(), updatedAt: Date.now(), deleted: false,
+    genre: genre || 'classical', title: '', date: todayStr(), time: '', venue: '', seat: '', price: '', vendor: '',
+    media: { ticket: [], photos: [], program: [] }, cover: '', trash: [],
+    oneLine: '', review: '', rating: 0, revisit: '',
+    classical: { conductor: '', soloist: '', orchestra: '', pieces: [], encore: '' },
+    stage: { cast: [], notes: '' },
+    exhibit: { artists: '', works: [], goods: [] }
+  };
+}
+function norm(t) {
+  const b = blank(t.genre);
+  const o = Object.assign(b, t);
+  o.media = Object.assign({ ticket: [], photos: [], program: [] }, t.media || {});
+  o.classical = Object.assign(b.classical, t.classical || {});
+  o.stage = Object.assign(b.stage, t.stage || {});
+  o.exhibit = Object.assign(b.exhibit, t.exhibit || {});
+  o.trash = t.trash || [];
+  return o;
+}
+const refsOf = t => [...t.media.ticket, ...t.media.photos, ...t.media.program];
+function coverOf(t) { const all = refsOf(t); return all.find(r => r.id === t.cover) || t.media.program[0] || t.media.photos[0] || t.media.ticket[0] || null; }
+
+/* ───────── 예시 기록 ───────── */
+const SAMPLES = [
+  { id: 'ex1', genre: 'classical', title: '말러 교향곡 5번', date: '2026-11-20', time: '19:30', venue: '롯데콘서트홀', seat: 'R석 1층 B구역 12열 8번', price: 90000, vendor: 'NOL 티켓(인터파크)', rating: 5, revisit: 'yes',
+    oneLine: '아다지에토에서 객석 전체가 숨을 멈췄다.', review: '1부 협주곡은 2악장의 느린 호흡이 오래 남았다. 피아노가 오케스트라 뒤로 한 발 물러서는 순간들이 좋았다.\n\n2부 말러는 트럼펫 독주로 열리는 장송 행진부터 집중이 끊기지 않았고, 4악장 현악은 거의 들릴 듯 말 듯 얇게 시작했다.',
+    classical: { conductor: '한지원', soloist: '서도윤 (피아노)', orchestra: '서울시티 필하모닉', encore: '쇼팽 — 녹턴 20번',
+      pieces: [{ composer: '베토벤', title: '피아노 협주곡 5번 「황제」', notes: '2악장 — 피아노가 반 박자 늦게 들어오는 호흡' }, { composer: '말러', title: '교향곡 5번', notes: '1악장 트럼펫 독주 선명\n4악장 아다지에토 — 현이 아주 얇게 시작' }] } },
+  { id: 'ex2', genre: 'musical', title: '레 미제라블', date: '2026-10-25', time: '19:30', venue: '블루스퀘어 신한카드홀', seat: 'VIP석 1층 7열 15번', price: 170000, vendor: '예스24', rating: 5, revisit: 'yes',
+    oneLine: '자둘인데 처음보다 더 울었다.', stage: { cast: [{ role: '장발장', actor: '김태오' }, { role: '자베르', actor: '이로운' }, { role: '판틴', actor: '정하람' }], notes: '「One Day More」 합창에서 무대 회전\n자베르 독백 — 다리 위 조명' } },
+  { id: 'ex3', genre: 'musical', title: '레 미제라블', date: '2026-10-03', time: '14:00', venue: '블루스퀘어 신한카드홀', seat: 'R석 2층 3열 22번', price: 130000, vendor: '예스24', rating: 4, revisit: 'yes',
+    oneLine: '자첫. 2층에서 본 바리케이드가 압도적.', stage: { cast: [{ role: '장발장', actor: '김태오' }, { role: '자베르', actor: '문서준' }], notes: '' } },
+  { id: 'ex4', genre: 'exhibit', title: '근대 회화의 빛', date: '2026-08-15', time: '11:00', venue: '국립현대미술관 서울', seat: '오전 11시 회차', price: 18000, vendor: '네이버 예약', rating: 4, revisit: 'maybe',
+    oneLine: '오전 첫 회차라 한적하게 오래 볼 수 있었다.', exhibit: { artists: '기획 — 윤서현 큐레이터', works: [{ title: '「바닷가의 오후」', notes: '도슨트: 같은 해변을 세 계절에 나눠 그린 연작 중 하나' }], goods: [{ item: '전시 도록', price: 35000 }, { item: '엽서 세트', price: 9000 }] } },
+  { id: 'ex5', genre: 'play', title: '고도를 기다리며', date: '2026-12-27', time: '20:00', venue: '명동예술극장', seat: 'S석 1층 D열 5번', price: 50000, vendor: '티켓링크', rating: 0, revisit: '',
+    oneLine: '', stage: { cast: [], notes: '' } }
+].map(t => Object.assign(norm(t), { _sample: true }));
+
+/* ───────── 상태 ───────── */
+const KEY = { t: 'tb.tickets.v1', c: 'tb.cfg.v1', ui: 'tb.ui.v1' };
+let tickets = (lsGet(KEY.t, []) || []).map(norm);
+let cfg = Object.assign({ owner: '', repo: 'ticketbook-data', token: '', lastSync: 0 }, lsGet(KEY.c, {}));
+const ui = Object.assign({ view: 'album', status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }, { view: (lsGet(KEY.ui, {}) || {}).view || 'album' });
+function persist() { if (!lsSet(KEY.t, tickets)) toast('이 기기 저장 공간이 부족해요. 설정에서 백업해 주세요.'); }
+function saveCfg() { lsSet(KEY.c, cfg); }
+const live = () => tickets.filter(t => !t.deleted);
+const dataset = () => { const l = live(); return l.length ? l : SAMPLES; };
+
+/* ───────── 사진 저장 (IndexedDB) ───────── */
+const IDB = (() => {
+  let p = null; const mem = new Map();
+  function open() {
+    if (p) return p;
+    p = new Promise(res => { try { const r = indexedDB.open('ticketbook', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+    return p;
+  }
+  function run(mode, fn) {
+    return open().then(db => db ? new Promise(res => { try { const tx = db.transaction('img', mode); const rq = fn(tx.objectStore('img')); tx.oncomplete = () => res(rq ? rq.result : null); tx.onerror = tx.onabort = () => res(null); } catch { res(null); } }) : null);
+  }
+  return {
+    async get(id) { if (mem.has(id)) return mem.get(id); const b = await run('readonly', s => s.get(id)); if (b) mem.set(id, b); return b || null; },
+    async put(id, b) { mem.set(id, b); await run('readwrite', s => s.put(b, id)); },
+    async del(id) { mem.delete(id); urls.delete(id); await run('readwrite', s => s.delete(id)); }
+  };
+})();
+const urls = new Map(), inflight = new Map();
+async function imgURL(ref) {
+  if (!ref) return null;
+  if (urls.has(ref.id)) return urls.get(ref.id);
+  let b = await IDB.get(ref.id);
+  if (!b && ref.path) {
+    if (!inflight.has(ref.id)) inflight.set(ref.id, fetchRemoteImg(ref).finally(() => inflight.delete(ref.id)));
+    b = await inflight.get(ref.id);
+  }
+  if (!b) return null;
+  const u = URL.createObjectURL(b); urls.set(ref.id, u); return u;
+}
+function imgEl(ref, alt) {
+  const i = h('img', { alt: alt || '', decoding: 'async' });
+  imgURL(ref).then(u => { if (u) i.src = u; else i.style.visibility = 'hidden'; });
+  return i;
+}
+function loadImage(file) {
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file); const i = new Image(); i.onload = () => { res(i); setTimeout(() => URL.revokeObjectURL(u), 1000); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); }; i.src = u; });
+}
+async function shrink(file, max, q) {
+  const im = await loadImage(file);
+  const w0 = im.naturalWidth, h0 = im.naturalHeight, s = Math.min(1, max / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  if (!blob) throw new Error('encode');
+  return { blob, w: c.width, h: c.height };
+}
+function blobToB64(b) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(b); }); }
+function utf8ToB64(s) { const bytes = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+function b64ToUtf8(b) { const bin = atob(b.replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+
+/* ───────── GitHub 저장소 동기화 ───────── */
+const API = 'https://api.github.com';
+const DATA_PATH = 'data/tickets.json';
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+async function gh(path, opt = {}) {
+  const headers = { Accept: opt.accept || 'application/vnd.github+json', Authorization: 'Bearer ' + cfg.token };
+  if (opt.body) headers['Content-Type'] = 'application/json';
+  const r = await fetch(API + path, { method: opt.method || 'GET', headers, cache: 'no-store', body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  if (opt.raw) return opt.raw === 'blob' ? r.blob() : r.text();
+  return r.status === 204 ? null : r.json();
+}
+const repoPath = p => `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encPath(p)}`;
+async function fetchRemoteImg(ref) {
+  if (!cfg.token || !cfg.owner) return null;
+  try { const b = await gh(repoPath(ref.path), { accept: 'application/vnd.github.raw', raw: 'blob' }); await IDB.put(ref.id, b); return b; } catch { return null; }
+}
+async function readRemote() {
+  try {
+    const meta = await gh(repoPath(DATA_PATH));
+    let txt = meta.content && meta.encoding === 'base64' ? b64ToUtf8(meta.content) : await gh(repoPath(DATA_PATH), { accept: 'application/vnd.github.raw', raw: 'text' });
+    const j = JSON.parse(txt || '{}');
+    return { sha: meta.sha, tickets: (j.tickets || []).map(norm) };
+  } catch (e) { if (e.status === 404) return { sha: null, tickets: [] }; throw e; }
+}
+function serialize(list) {
+  const clean = list.map(t => { const o = Object.assign({}, t); delete o._sample; return o; });
+  return JSON.stringify({ app: 'ticketbook', version: 1, savedAt: new Date().toISOString(), tickets: clean }, null, 1);
+}
+function merge(a, b) {
+  const m = new Map();
+  for (const t of [...a, ...b]) { const o = m.get(t.id); if (!o || (t.updatedAt || 0) > (o.updatedAt || 0)) m.set(t.id, t); }
+  return [...m.values()].map(norm);
+}
+async function pushMedia(t) {
+  let changed = false;
+  for (const r of refsOf(t)) {
+    if (r.path) continue;
+    const b = await IDB.get(r.id); if (!b) continue;
+    const path = `media/${t.id}/${r.id}.jpg`;
+    const res = await gh(repoPath(path), { method: 'PUT', body: { message: `사진 추가: ${t.title || t.id}`, content: await blobToB64(b) } });
+    r.path = path; r.sha = res.content.sha; changed = true;
+  }
+  if (t.trash.length) {
+    for (const f of t.trash) { try { await gh(repoPath(f.path), { method: 'DELETE', body: { message: '사진 삭제', sha: f.sha } }); } catch (e) { if (e.status !== 404 && e.status !== 422) throw e; } }
+    t.trash = []; changed = true;
+  }
+  if (changed) t.updatedAt = Date.now();
+}
+let syncing = false, again = false, syncTimer = null;
+function scheduleSync(ms) { if (!cfg.token || !cfg.owner) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), ms == null ? 1500 : ms); }
+function setSync(s, msg) {
+  const el = $('#sync-state'); el.dataset.s = s;
+  el.textContent = s === 'busy' ? '동기화 중…' : s === 'ok' ? '동기화됨 ' + new Date(cfg.lastSync).toTimeString().slice(0, 5) : s === 'error' ? '동기화 안 됨' : '이 기기에만 저장';
+  el.title = msg || '';
+  const st = document.getElementById('set-status'); if (st) st.textContent = syncText(msg);
+}
+function syncText(msg) {
+  if (!cfg.token || !cfg.owner) return '아직 연결하지 않았어요. 기록은 이 기기에만 저장됩니다.';
+  if (msg) return msg;
+  return cfg.lastSync ? `${cfg.owner}/${cfg.repo} 에 연결됨 · 마지막 동기화 ${new Date(cfg.lastSync).toLocaleString('ko-KR')}` : `${cfg.owner}/${cfg.repo} 에 연결됨`;
+}
+function errMsg(e) {
+  if (e && (e.status === 401)) return '토큰이 맞지 않거나 만료됐어요. 설정에서 새 토큰을 넣어 주세요.';
+  if (e && e.status === 403) return '토큰에 이 저장소의 Contents 쓰기 권한이 없어요.';
+  if (e && e.status === 404) return '저장소를 찾지 못했어요. 이름과 토큰의 저장소 접근 범위를 확인해 주세요.';
+  if (e && (e.status === 409 || e.status === 422)) return '다른 기기와 동시에 저장됐어요. 잠시 뒤 다시 동기화할게요.';
+  return '인터넷 연결을 확인해 주세요. 미리보기 화면에서는 동기화가 되지 않아요.';
+}
+async function sync(manual) {
+  if (!cfg.token || !cfg.owner) { setSync('local'); return; }
+  if (syncing) { again = true; return; }
+  syncing = true; setSync('busy');
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const remote = await readRemote();
+      const merged = merge(tickets, remote.tickets);
+      for (const t of merged) {
+        if (t.deleted) {
+          const gone = refsOf(t).filter(r => r.path).map(r => ({ path: r.path, sha: r.sha }));
+          if (gone.length || t.trash.length) { t.trash = t.trash.concat(gone); t.media = { ticket: [], photos: [], program: [] }; await pushMedia(t); }
+          continue;
+        }
+        await pushMedia(t);
+      }
+      try {
+        await gh(repoPath(DATA_PATH), { method: 'PUT', body: Object.assign({ message: `기록 동기화 (${live().length}편)`, content: utf8ToB64(serialize(merged)) }, remote.sha ? { sha: remote.sha } : {}) });
+      } catch (e) { if ((e.status === 409 || e.status === 422) && attempt < 2) { tickets = merge(merged, tickets); continue; } throw e; }
+      tickets = merge(merged, tickets);
+      break;
+    }
+    persist(); cfg.lastSync = Date.now(); saveCfg(); setSync('ok');
+    render(); refreshDetail();
+    if (manual) toast('동기화했어요.');
+  } catch (e) {
+    setSync('error', errMsg(e)); if (manual) toast(errMsg(e));
+  } finally {
+    syncing = false; if (again) { again = false; scheduleSync(400); }
+  }
+}
+
+/* ───────── 관극 횟수 ───────── */
+const normTitle = s => (s || '').toLowerCase().replace(/뮤지컬|연극|\[[^\]]*\]|[\s〈〉《》<>「」『』"'“”‘’:\-–—·.,!?()]/g, '');
+function visitMap(list) {
+  const groups = new Map();
+  for (const t of list) { if (t.genre !== 'musical' && t.genre !== 'play') continue; const k = normTitle(t.title); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+  const m = new Map();
+  for (const g of groups.values()) { g.sort(byAsc); g.forEach((t, i) => m.set(t.id, { n: i + 1, total: g.length, all: g })); }
+  return m;
+}
+const visitLabel = n => ['자첫', '자둘', '자셋', '자넷'][n - 1] || `${n}회차`;
+function actorCount(name, upto, list) {
+  const k = name.replace(/\s/g, ''); if (!k) return 0;
+  return list.filter(t => (t.genre === 'musical' || t.genre === 'play') && when(t) <= when(upto) && t.stage.cast.some(c => (c.actor || '').replace(/\s/g, '') === k)).length;
+}
+
+/* ───────── 머리말 · 필터 ───────── */
+function renderMast() {
+  const all = dataset(), y = new Date().getFullYear();
+  const thisYear = all.filter(t => (t.date || '').startsWith(String(y)) && !isUpcoming(t)).length;
+  const up = all.filter(isUpcoming).length;
+  $('#vol').textContent = 'Vol. ' + y;
+  const d = $('#dek'); d.textContent = '';
+  d.append('지금까지 ', h('span', { class: 'num' }, String(all.filter(t => !isUpcoming(t)).length)), '편을 보았고, 올해 ', h('span', { class: 'num' }, String(thisYear)), '편 · 관람 예정 ', h('span', { class: 'num' }, String(up)), '편');
+  $('#sample-banner').hidden = live().length > 0;
+}
+function renderFilters() {
+  const all = dataset();
+  for (const b of $('#view-seg').children) b.setAttribute('aria-pressed', String(b.dataset.v === ui.view));
+  for (const b of $('#status-seg').children) b.setAttribute('aria-pressed', String(b.dataset.s === ui.status));
+  const chips = $('#genre-chips'); chips.textContent = '';
+  const cnt = {}; all.forEach(t => { cnt[t.genre] = (cnt[t.genre] || 0) + 1; });
+  const mk = (k, name, n) => h('button', { type: 'button', class: 'chip', style: k === 'all' ? '' : gv(k), 'aria-pressed': String(ui.genre === k), onclick: () => { ui.genre = k; render(); } }, k === 'all' ? null : h('span', { class: 'dot' }), name, h('i', null, String(n)));
+  chips.append(mk('all', '전체', all.length));
+  GKEYS.forEach(k => chips.append(mk(k, G[k].name, cnt[k] || 0)));
+  const years = [...new Set(all.map(t => (t.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  fillSel('#f-year', [['all', '전체']].concat(years.map(y => [y, y + '년'])), ui.year, '#w-year');
+  const vc = {}; all.forEach(t => { if (t.venue) vc[t.venue] = (vc[t.venue] || 0) + 1; });
+  const venues = Object.keys(vc).sort((a, b) => vc[b] - vc[a] || a.localeCompare(b, 'ko'));
+  fillSel('#f-venue', [['all', '전체']].concat(venues.map(v => [v, `${v} (${vc[v]})`])), ui.venue, '#w-venue');
+  fillSel('#f-rating', [['all', '전체'], ['5', '★★★★★'], ['4', '★4 이상'], ['3', '★3 이상'], ['0', '별점 없음']], ui.rating, '#w-rating');
+  $('#f-reset').hidden = !(ui.genre !== 'all' || ui.year !== 'all' || ui.venue !== 'all' || ui.rating !== 'all' || ui.status !== 'all' || ui.q);
+}
+function fillSel(sel, opts, cur, wrap) {
+  const s = $(sel); s.textContent = '';
+  if (!opts.some(o => o[0] === cur)) opts.push([cur, cur]);
+  opts.forEach(([v, l]) => s.append(h('option', { value: v }, l)));
+  s.value = cur; $(wrap).classList.toggle('on', cur !== 'all');
+}
+function filtered(list) {
+  const q = ui.q.trim().toLowerCase();
+  return list.filter(t => {
+    if (ui.status === 'done' && isUpcoming(t)) return false;
+    if (ui.status === 'upcoming' && !isUpcoming(t)) return false;
+    if (ui.genre !== 'all' && t.genre !== ui.genre) return false;
+    if (ui.year !== 'all' && !(t.date || '').startsWith(ui.year)) return false;
+    if (ui.venue !== 'all' && t.venue !== ui.venue) return false;
+    if (ui.rating === '0' && t.rating) return false;
+    if (ui.rating !== 'all' && ui.rating !== '0' && (t.rating || 0) < +ui.rating) return false;
+    if (q) {
+      const hay = [t.title, t.venue, t.oneLine, t.vendor, t.classical.conductor, t.classical.soloist, t.classical.orchestra, t.exhibit.artists,
+        ...t.stage.cast.map(c => c.actor + ' ' + c.role), ...t.classical.pieces.map(p => p.composer + ' ' + p.title), ...t.exhibit.works.map(w => w.title)].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+/* ───────── 본문 ───────── */
+function render() { renderMast(); renderFilters(); renderContent(); }
+function renderContent() {
+  const box = $('#content'); box.textContent = '';
+  const all = dataset(), vm = visitMap(all), list = filtered(all);
+  if (!list.length) { box.append(h('p', { class: 'empty' }, '조건에 맞는 기록이 없어요. ', h('button', { class: 'linkbtn', type: 'button', onclick: resetFilters }, '필터 지우기'))); return; }
+  const up = list.filter(isUpcoming).sort(byAsc), done = list.filter(t => !isUpcoming(t)).sort(byDesc);
+  if (up.length) box.append(secHead(h('span', { class: 'big it' }, 'Coming up'), '관람 예정', up.length), group(up, vm, false));
+  const years = new Map(); done.forEach(t => { const y = (t.date || '').slice(0, 4) || '날짜 없음'; if (!years.has(y)) years.set(y, []); years.get(y).push(t); });
+  let first = true;
+  for (const [y, items] of years) { box.append(secHead(h('span', { class: 'big num' }, y), '관람 기록', items.length), group(items, vm, first)); first = false; }
+}
+function secHead(big, lbl, n) { return h('header', { class: 'sec-head' }, big, h('span', { class: 'lbl' }, lbl), h('span', { class: 'cnt' }, n + '편')); }
+function group(items, vm, lead) {
+  if (ui.view === 'ticket') return h('div', { class: 'tix' }, items.map(t => ticketCard(t, vm)));
+  if (ui.view === 'list') return h('div', { class: 'list' }, items.map(t => listRow(t, vm)));
+  return h('div', { class: 'album' }, items.map((t, i) => albumCard(t, vm, lead && i === 0)));
+}
+function kicker(t, vm) {
+  const v = vm.get(t.id);
+  return h('p', { class: 'kick' }, G[t.genre].name,
+    v ? h('span', { class: 'badge' }, visitLabel(v.n)) : null,
+    isUpcoming(t) ? h('span', { class: 'badge soon' }, dday(t)) : null,
+    t._sample ? h('span', { class: 'badge ex' }, '예시') : null);
+}
+const stars = n => n ? h('div', { class: 'stars', 'aria-label': `별점 ${n}점` }, '★'.repeat(n) + '☆'.repeat(5 - n)) : null;
+function typoCover(t) {
+  const p = dparts(t.date);
+  return h('div', { class: 'typo', style: gv(t.genre) }, h('span', { class: 'en' }, G[t.genre].en), h('span', { class: 't' }, t.title || '제목 없음'), h('span', { class: 'd' }, p ? `${p.y}.${pad(p.mo)}.${pad(p.d)}` : ''));
+}
+function coverBox(t) { const c = coverOf(t); return h('figure', { class: 'cover', style: 'margin:0;' + gv(t.genre) }, c ? imgEl(c, t.title + ' 표지') : typoCover(t)); }
+function albumCard(t, vm, lead) {
+  const meta = [fmtDate(t), t.venue].filter(Boolean).join(' · ');
+  return h('article', { class: 'al' + (lead ? ' lead' : ''), style: gv(t.genre) },
+    h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
+      coverBox(t),
+      h('div', { class: 'cap' }, lead ? h('p', { class: 'kick', style: 'letter-spacing:.2em' }, '최근 관람') : null, kicker(t, vm), h('h3', null, t.title || '제목 없음'), h('p', { class: 'meta' }, meta), stars(t.rating),
+        lead && t.oneLine ? h('p', { class: 'quote' }, t.oneLine) : null)));
+}
+function rot(id) { let n = 0; for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 997; return ((n % 7) - 3) * 0.35 + 'deg'; }
+function ticketCard(t, vm) {
+  const tk = t.media.ticket[0];
+  if (tk) {
+    return h('article', { style: gv(t.genre) }, h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
+      h('figure', { class: 'mount', style: '--r:' + rot(t.id) }, imgEl(tk, t.title + ' 티켓'),
+        h('figcaption', null, h('span', null, h('b', null, t.title), h('br'), fmtDate(t)), kicker(t, vm)))));
+  }
+  const p = dparts(t.date);
+  const dl = h('dl', null,
+    h('div', null, h('dt', null, 'DATE'), h('dd', null, p ? `${p.y}.${pad(p.mo)}.${pad(p.d)}` : '—')),
+    h('div', null, h('dt', null, 'TIME'), h('dd', null, t.time || '—')),
+    h('div', null, h('dt', null, t.genre === 'exhibit' ? 'VENUE' : 'HALL'), h('dd', null, t.venue || '—')),
+    h('div', null, h('dt', null, t.genre === 'exhibit' ? 'ENTRY' : 'SEAT'), h('dd', null, t.seat || '—')));
+  return h('article', { style: gv(t.genre) }, h('button', { type: 'button', class: 'hit', onclick: () => openDetail(t.id) },
+    h('div', { class: 'pt' },
+      h('div', { class: 'pt-main' }, h('p', { class: 'admit' }, 'ADMIT ONE · ' + G[t.genre].admit), h('h3', null, t.title || '제목 없음'), dl,
+        h('div', { style: 'margin-top:10px' }, kicker(t, vm), stars(t.rating))),
+      h('div', { class: 'pt-stub' }, h('span', { class: 'mo' }, p ? MON[p.mo - 1] : ''), h('span', { class: 'dd' }, p ? String(p.d) : '?'), h('span', { class: 'no' }, t.price ? won(t.price) : (p ? String(p.y) : ''))))));
+}
+function listRow(t, vm) {
+  const p = dparts(t.date), v = vm.get(t.id);
+  return h('button', { type: 'button', class: 'row hit', style: gv(t.genre) + ';display:grid', onclick: () => openDetail(t.id) },
+    h('span', { class: 'r-date' }, p ? `${pad(p.mo)}.${pad(p.d)}` : '—', h('small', null, p ? `${p.y} · ${p.w}` : '')),
+    h('span', { class: 'r-body' }, h('span', { class: 'r-g' }, G[t.genre].name + (v ? ' · ' + visitLabel(v.n) : '')), h('span', { class: 'r-t' }, t.title || '제목 없음', t._sample ? h('span', { class: 'badge ex', style: 'margin-left:6px;font-family:var(--sans)' }, '예시') : null), h('span', { class: 'r-v' }, t.venue)),
+    h('span', { class: 'r-right' }, isUpcoming(t) ? h('span', { class: 'badge soon' }, dday(t)) : (t.rating ? h('span', { class: 'stars' }, '★'.repeat(t.rating)) : h('span', { style: 'color:var(--mute)' }, '—'))));
+}
+function resetFilters() { Object.assign(ui, { status: 'all', genre: 'all', year: 'all', venue: 'all', rating: 'all', q: '' }); $('#f-q').value = ''; render(); }
+
+/* ───────── 오버레이 ───────── */
+let lastFocus = null;
+function openOv(id) { const o = $(id); if (o.hidden) { lastFocus = lastFocus || document.activeElement; } o.hidden = false; o.scrollTop = 0; document.body.classList.add('locked'); }
+function closeOv(id) { $(id).hidden = true; if ([...document.querySelectorAll('.ov')].every(o => o.hidden)) { document.body.classList.remove('locked'); if (lastFocus && lastFocus.focus) lastFocus.focus(); lastFocus = null; } }
+function bar(left, title, right) { return h('div', { class: 'ov-bar' }, h('div', { class: 'side' }, left), h('div', { class: 'ttl' }, title), h('div', { class: 'side r' }, right)); }
+
+/* ───────── 상세 ───────── */
+let detailId = null;
+function findT(id) { return tickets.find(t => t.id === id && !t.deleted) || SAMPLES.find(t => t.id === id); }
+function refreshDetail() { if (detailId && !$('#ov-detail').hidden) { const t = findT(detailId); if (t) openDetail(detailId, true); else closeOv('#ov-detail'); } }
+function openDetail(id, keepScroll) {
+  const t = findT(id); if (!t) return; detailId = id;
+  const ov = $('#ov-detail'), top = ov.scrollTop; ov.textContent = '';
+  const all = dataset(), vm = visitMap(all), v = vm.get(t.id), g = G[t.genre];
+  ov.setAttribute('style', gv(t.genre));
+  ov.append(bar(h('button', { class: 'btn ghost', type: 'button', onclick: () => { detailId = null; closeOv('#ov-detail'); } }, '← 앨범'), g.name,
+    t._sample ? null : h('button', { class: 'btn', type: 'button', onclick: () => openEditor(t) }, '편집')));
+  const body = h('div', { class: 'ov-body' });
+  const c = coverOf(t);
+  body.append(h('figure', { class: 'd-hero' }, c ? h('button', { type: 'button', class: 'hit', style: 'display:grid;place-items:center', onclick: () => lightbox(refsOf(t), refsOf(t).indexOf(c)), 'aria-label': '사진 크게 보기' }, imgEl(c, t.title)) : typoCover(t)));
+  body.append(kicker(t, vm), h('h1', { class: 'd-title' }, t.title || '제목 없음'));
+  const sub = [fmtDate(t, true), fmtTime(t.time), t.venue].filter(Boolean).join(' · ');
+  body.append(h('p', { class: 'd-sub' }, sub));
+  const facts = [[g.seat, t.seat], ['가격', won(t.price)], ['예매처', t.vendor], ['재관람 의사', REVISIT[t.revisit] || ''], ['별점', t.rating ? '★'.repeat(t.rating) + '☆'.repeat(5 - t.rating) : ''],
+    v ? ['관극 횟수', v.total > 1 ? `${visitLabel(v.n)} · 이 작품 ${v.total}회 중 ${v.n}번째` : visitLabel(v.n)] : null].filter(f => f && f[1]);
+  if (facts.length) body.append(h('dl', { class: 'facts' }, facts.map(([k, val]) => h('div', null, h('dt', null, k), h('dd', null, val)))));
+  if (t._sample) body.append(h('p', { class: 'banner' }, h('span', null, '예시 기록이에요. 이런 식으로 남길 수 있어요.'), h('button', { class: 'linkbtn', type: 'button', onclick: () => openEditor(null, t.genre) }, `${g.name} 기록 남기기`)));
+  if (t.oneLine) body.append(h('blockquote', { class: 'pull' }, t.oneLine));
+  if (t.review) body.append(h('div', { class: 'review' }, t.review.split(/\n{2,}/).map(p => h('p', { style: 'white-space:pre-wrap' }, p))));
+  const sec = (ko, en, ...kids) => h('section', { class: 'd-sec' }, h('h2', null, ko, h('span', { class: 'en' }, en)), kids);
+
+  if (t.genre === 'classical') {
+    const C = t.classical;
+    const kv = [['지휘', C.conductor], ['협연', C.soloist], ['오케스트라·앙상블', C.orchestra]].filter(x => x[1]);
+    if (kv.length) body.append(sec('연주', 'Performers', h('dl', { class: 'kv' }, kv.map(([k, val]) => [h('dt', null, k), h('dd', null, val)]))));
+    if (C.pieces.length) body.append(sec('프로그램', 'Programme', h('ol', { class: 'prog' }, C.pieces.map(p => h('li', null, h('div', null, p.composer ? h('div', { class: 'cmp' }, p.composer) : null, h('div', { class: 'pc' }, p.title || '')), p.notes ? h('div', { class: 'pn' }, p.notes) : null)))));
+    if (C.encore) body.append(sec('앙코르', 'Encore', h('p', { class: 'pre' }, C.encore)));
+  }
+  if (t.genre === 'musical' || t.genre === 'play') {
+    const S = t.stage;
+    if (S.cast.length) body.append(sec('캐스팅 보드', 'Casting Board', h('div', { class: 'castb' }, S.cast.map(cst => { const n = actorCount(cst.actor || '', t, all); return h('div', null, h('div', { class: 'role' }, cst.role || '배역'), h('div', { class: 'act' }, cst.actor || '—'), n > 1 ? h('div', { class: 'cnt' }, `이 배우 ${n}번째 관람`) : null); }))));
+    if (S.notes) body.append(sec(t.genre === 'musical' ? '넘버 · 대사 메모' : '대사 · 장면 메모', 'Notes', h('p', { class: 'pre' }, S.notes)));
+    if (v && v.total > 1) body.append(sec('이 작품 관람 이력', 'History', h('ul', { class: 'hist' }, v.all.map((x, i) => h('li', null, h('button', { type: 'button', class: x.id === t.id ? 'cur' : '', onclick: () => openDetail(x.id) }, h('span', { class: 'n' }, visitLabel(i + 1)), h('span', null, fmtDate(x)), h('span', { style: 'color:var(--mute);font-size:14px' }, x.stage.cast.map(c => c.actor).filter(Boolean).slice(0, 2).join(', '))))))));
+  }
+  if (t.genre === 'exhibit') {
+    const E = t.exhibit;
+    if (E.artists) body.append(sec('큐레이터 · 작가', 'Curators & Artists', h('p', { class: 'pre' }, E.artists)));
+    if (E.works.length) body.append(sec('인상 깊었던 작품', 'Works', h('ol', { class: 'prog' }, E.works.map(w => h('li', null, h('div', { class: 'pc' }, w.title || ''), w.notes ? h('div', { class: 'pn' }, w.notes) : null)))));
+    if (E.goods.length) { const sum = E.goods.reduce((s, x) => s + (Number(x.price) || 0), 0); body.append(sec('굿즈', 'Goods', h('table', { class: 'goods' }, h('tbody', null, E.goods.map(x => h('tr', null, h('td', null, x.item), h('td', null, won(x.price)))), sum ? h('tr', { class: 'sum' }, h('td', null, '합계'), h('td', null, won(sum))) : null)))); }
+  }
+  const allRefs = refsOf(t);
+  for (const [k, ko] of SLOTS) {
+    const rs = t.media[k]; if (!rs.length) continue;
+    body.append(sec(ko, { ticket: 'Ticket', photos: 'Photographs', program: 'Programme Book' }[k], h('div', { class: 'strip' }, rs.map(r => h('button', { type: 'button', 'aria-label': ko + ' 크게 보기', onclick: () => lightbox(allRefs, allRefs.indexOf(r)) }, imgEl(r, ko))))));
+  }
+  if (!t._sample) {
+    const del = h('button', { class: 'btn danger', type: 'button' }, '이 기록 지우기');
+    let armed = false;
+    del.addEventListener('click', () => { if (!armed) { armed = true; del.classList.add('armed'); del.textContent = '한 번 더 누르면 지워져요'; setTimeout(() => { armed = false; del.classList.remove('armed'); del.textContent = '이 기록 지우기'; }, 4000); return; } removeTicket(t.id); });
+    body.append(h('div', { class: 'd-actions' }, h('button', { class: 'btn solid', type: 'button', onclick: () => openEditor(t) }, '편집'), h('button', { class: 'btn ghost', type: 'button', onclick: () => openEditor(dupe(t)) }, '같은 작품 또 보기'), del));
+  }
+  ov.append(body); openOv('#ov-detail'); if (keepScroll) ov.scrollTop = top;
+}
+function dupe(t) {
+  const n = blank(t.genre);
+  Object.assign(n, { title: t.title, venue: t.venue, vendor: t.vendor, genre: t.genre, _new: true });
+  if (t.genre === 'musical' || t.genre === 'play') n.stage.cast = t.stage.cast.map(c => ({ role: c.role, actor: '' }));
+  return n;
+}
+async function removeTicket(id) {
+  const t = tickets.find(x => x.id === id); if (!t) return;
+  for (const r of refsOf(t)) await IDB.del(r.id);
+  t.deleted = true; t.updatedAt = Date.now();
+  persist(); detailId = null; closeOv('#ov-detail'); render(); scheduleSync(300); toast('기록을 지웠어요.');
+}
+function lightbox(refs, i) {
+  if (!refs.length) return; i = Math.max(0, i);
+  const lb = h('div', { class: 'lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': '사진' });
+  const holder = h('div', { style: 'display:contents' }); const count = h('span');
+  const show = () => { holder.textContent = ''; holder.append(imgEl(refs[i], '')); count.textContent = `${i + 1} / ${refs.length}`; };
+  const close = () => { lb.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { i = (i + 1) % refs.length; show(); } if (e.key === 'ArrowLeft') { i = (i - 1 + refs.length) % refs.length; show(); } };
+  lb.append(holder, h('button', { class: 'btn x', type: 'button', onclick: close }, '닫기'),
+    refs.length > 1 ? h('div', { class: 'nav' }, h('button', { class: 'btn', type: 'button', onclick: () => { i = (i - 1 + refs.length) % refs.length; show(); } }, '이전'), count, h('button', { class: 'btn', type: 'button', onclick: () => { i = (i + 1) % refs.length; show(); } }, '다음')) : null);
+  lb.addEventListener('click', e => { if (e.target === lb) close(); });
+  document.addEventListener('keydown', key); document.body.append(lb); show(); lb.querySelector('.x').focus();
+}
+
+/* ───────── 자동 인식 ───────── */
+const VENUES = ['예술의전당 콘서트홀', '예술의전당 오페라극장', '예술의전당 IBK챔버홀', '예술의전당 IBK기업은행챔버홀', '예술의전당 리사이틀홀', '예술의전당 CJ토월극장', '예술의전당 자유소극장', '예술의전당 한가람미술관', '예술의전당 한가람디자인미술관', '롯데콘서트홀', '세종문화회관 대극장', '세종문화회관 체임버홀', '세종문화회관 M씨어터', '세종문화회관 S씨어터', '블루스퀘어 신한카드홀', '블루스퀘어 마스터카드홀', '샤롯데씨어터', '충무아트센터 대극장', '충무아트센터 중극장 블랙', '디큐브 링크아트센터', 'LG아트센터 서울', '코엑스 신한카드 아티움', '국립극장 해오름극장', '국립극장 달오름극장', '국립정동극장', '명동예술극장', '아르코예술극장', '대학로예술극장', '두산아트센터', '홍익대 대학로 아트센터', '드림아트센터', '광림아트센터', '유니버설아트센터', '국립현대미술관 서울', '국립현대미술관 과천', '국립중앙박물관', '리움미술관', '서울시립미술관', '대림미술관', '그라운드시소', '마이아트뮤지엄', '부천아트센터', '통영국제음악당', '아트센터인천', '고양아람누리', '성남아트센터', '부산문화회관', '대구콘서트하우스', '롯데월드타워', '예술의전당', '세종문화회관', '블루스퀘어', '국립극장'];
+const VENDOR_RX = [[/NOL|인터파크|interpark/i, 'NOL 티켓(인터파크)'], [/예스\s*24|yes\s*24/i, '예스24'], [/티켓\s*링크|ticketlink/i, '티켓링크'], [/멜론\s*티켓|melon/i, '멜론티켓'], [/네이버\s*예약|naver/i, '네이버 예약'], [/세종문화티켓/, '세종문화티켓'], [/sacticket|예술의전당\s*(?:홈페이지|예매)/i, '예술의전당']];
+const strip = s => s.replace(/\s/g, '');
+function parseTicket(raw) {
+  const text = (raw || '').replace(/\r/g, '').replace(/[ \t ]+/g, ' ');
+  const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
+  const out = {};
+  const lab = re => {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(re); if (!m) continue;
+      const rest = lines[i].slice(m.index + m[0].length).replace(/^[\s:：|\-–—>\]]+/, '').trim();
+      if (rest) return rest; if (lines[i + 1]) return lines[i + 1];
+    }
+    return '';
+  };
+  // 날짜·시간
+  const dtSrc = lab(/(관람\s*일시|공연\s*일시|관람\s*일자|공연\s*일자|관람일|공연일|일시|날짜|이용\s*일)/) || text;
+  const pd = s => {
+    let m = s.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
+    if (m) return { d: `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`, rest: s.slice(m.index + m[0].length) };
+    m = s.match(/(?:^|[^\d])(\d{2})[.\/](\d{1,2})[.\/](\d{1,2})(?![\d])/);
+    if (m && +m[2] <= 12) return { d: `20${m[1]}-${pad(+m[2])}-${pad(+m[3])}`, rest: s.slice(m.index + m[0].length) };
+    m = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (m) return { d: `${new Date().getFullYear()}-${pad(+m[1])}-${pad(+m[2])}`, rest: s.slice(m.index + m[0].length) };
+    return null;
+  };
+  let dd = pd(dtSrc) || pd(text);
+  if (dd && dparts(dd.d) && dparts(dd.d).mo <= 12) out.date = dd.d;
+  const pt = s => {
+    let m = s.match(/(오전|오후|AM|PM)?\s*(\d{1,2})\s*:\s*(\d{2})/i);
+    if (!m) m = s.match(/(오전|오후)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분)?/);
+    if (!m) return null;
+    let H = +m[2]; const M = +(m[3] || 0); const ap = (m[1] || '').toUpperCase();
+    if ((ap === '오후' || ap === 'PM') && H < 12) H += 12; if ((ap === '오전' || ap === 'AM') && H === 12) H = 0;
+    return H <= 23 && M <= 59 ? `${pad(H)}:${pad(M)}` : null;
+  };
+  const tm = (dd && pt(dd.rest)) || pt(lab(/(관람\s*시간|공연\s*시간|시작\s*시간|입장\s*시간|회차\s*시간)/));
+  if (tm) out.time = tm;
+  // 가격
+  const toNum = s => { const m = (s || '').match(/(\d{1,3}(?:,\d{3})+|\d{4,7})\s*원?/); return m ? +m[1].replace(/,/g, '') : 0; };
+  let price = toNum(lab(/(티켓\s*금액|티켓\s*가격|정가|판매\s*가|가격|좌석\s*가격)/)) || toNum(lab(/(결제\s*금액|총\s*금액|금액)/));
+  if (!price) { const all = [...text.matchAll(/(\d{1,3}(?:,\d{3})+|\d{4,7})\s*원/g)].map(m => +m[1].replace(/,/g, '')).filter(n => n >= 1000 && n <= 2000000); if (all.length) price = all[0]; }
+  if (price >= 1000 && price <= 2000000) out.price = price;
+  // 좌석·회차
+  let seat = lab(/(좌석\s*정보|좌석\s*번호|좌석)/);
+  if (seat && (/(20\d{2}[.\-\/년])|원$/.test(seat) || seat.length > 40)) seat = '';
+  if (!seat) { const m = text.match(/([가-힣A-Z]{1,4}석)?\s*(\d{1,2}\s*층)?\s*([A-Z가-힣0-9]{1,3}\s*구역)?\s*([A-Z가-힣]?\d{0,3}\s*열)\s*(\d{1,3}\s*번)/); if (m) seat = m[0].trim(); }
+  if (!seat) { const m = text.match(/([A-Z가-힣]{1,4}석)\s/); if (m) seat = m[1]; }
+  const hoe = text.match(/(\d{1,3})\s*회차/);
+  if (hoe && !(seat || '').includes('회차')) seat = seat ? `${seat} · ${hoe[1]}회차` : `${hoe[1]}회차`;
+  if (seat) out.seat = seat.replace(/\s+/g, ' ');
+  // 예매처
+  for (const [re, name] of VENDOR_RX) if (re.test(text)) { out.vendor = name; break; }
+  // 공연장
+  let venue = lab(/(공연\s*장소|관람\s*장소|공연장|전시장|장소)/);
+  const flat = strip(text);
+  if (!venue || venue.length > 40) {
+    venue = '';
+    for (const v of VENUES) if (flat.includes(strip(v))) { venue = v; break; }
+  }
+  if (venue) out.venue = venue.replace(/\s*\(.*$/, '').trim();
+  // 제목
+  let title = lab(/(공연명|상품명|전시명|작품명|공연\s*제목|예매\s*상품|전시\s*제목)/);
+  if (!title) {
+    const skip = /(20\d{2}\s*[.\-\/년])|\d+\s*원|좌석|예매|티켓|ticket|www\.|http|@|번호|일시|장소|매수|취소|결제|수수료|고객|안내|입장|확인|바코드|QR|\d+\s*열|\d+\s*번|^[^가-힣A-Za-z0-9]+$/i;
+    title = lines.find(l => l.length >= 2 && l.length <= 40 && /[가-힣A-Za-z]{2}/.test(l) && !skip.test(l) && !VENUES.some(v => strip(v) === strip(l))) || '';
+  }
+  if (title) {
+    const inner = title.match(/[〈<《「『]([^〉>》」』]+)[〉>》」』]/);
+    out.title = (inner ? inner[1] : title).replace(/^\s*(뮤지컬|연극|전시)\s+/, '').replace(/^[\[(]?[^\])]*[\])]\s*/, m => /티켓|예매/.test(m) ? '' : m).trim();
+  }
+  // 장르
+  const all = text + ' ' + (out.venue || '');
+  if (/뮤지컬|musical/i.test(all) || /샤롯데|블루스퀘어|디큐브|충무아트센터 대극장|드림아트센터/.test(all)) out.genre = 'musical';
+  else if (/연극|낭독극/.test(all)) out.genre = 'play';
+  else if (/전시|특별전|기획전|展|미술관|박물관|갤러리|도슨트|exhibition/i.test(all)) out.genre = 'exhibit';
+  else if (/교향곡|협주곡|소나타|리사이틀|필하모닉|오케스트라|교향악단|심포니|콘체르토|실내악|체임버|챔버|콘서트홀|음악당|지휘|피아노|바이올린|첼로/i.test(all)) out.genre = 'classical';
+  return out;
+}
+let tessP = null;
+function loadTess() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = res; s.onerror = () => { tessP = null; rej(new Error('load')); }; document.head.append(s); });
+  return tessP;
+}
+async function ocr(blob, onProg) {
+  onProg('글자 인식 엔진을 불러오는 중… (처음 한 번은 10~20초)');
+  await loadTess();
+  const w = await window.Tesseract.createWorker(['kor', 'eng'], 1, { logger: m => { if (m.status === 'recognizing text') onProg('티켓 글자를 읽는 중… ' + Math.round(m.progress * 100) + '%'); } });
+  try { const { data } = await w.recognize(blob); return data.text || ''; } finally { w.terminate(); }
+}
+
+/* ───────── 편집 ───────── */
+function rowsEditor(items, spec) {
+  const list = h('div');
+  const cols = `grid-template-columns:${spec.cols.map(c => c.w || 'minmax(0,1fr)').join(' ')} 40px`;
+  function addRow(v) {
+    v = v || {}; const ins = {};
+    const rw = h('div', { class: 'rw', style: cols });
+    spec.cols.forEach(c => { ins[c.k] = h('input', { placeholder: c.ph, 'aria-label': c.ph, value: v[c.k] == null ? '' : String(v[c.k]), list: c.list || null, inputmode: c.num ? 'numeric' : null }); rw.append(ins[c.k]); });
+    rw.append(h('button', { type: 'button', class: 'rm', 'aria-label': '이 줄 지우기', onclick: () => rw.remove() }, '×'));
+    if (spec.area) { ins[spec.area.k] = h('textarea', { placeholder: spec.area.ph, 'aria-label': spec.area.ph, rows: '2', value: v[spec.area.k] || '' }); rw.append(ins[spec.area.k]); }
+    rw._ins = ins; list.append(rw); return ins;
+  }
+  (items.length ? items : [{}]).forEach(addRow);
+  const el = h('div', { class: 'rows' }, list, h('button', { type: 'button', class: 'add-row', onclick: () => { const ins = addRow(); ins[spec.cols[0].k].focus(); } }, '+ ' + spec.add));
+  return { el, get: () => [...list.children].map(rw => { const o = {}; for (const k in rw._ins) o[k] = rw._ins[k].value.trim(); spec.cols.forEach(c => { if (c.num) o[c.k] = o[c.k] ? (Number(o[c.k].replace(/[^\d]/g, '')) || '') : ''; }); return o; }).filter(o => Object.values(o).some(x => x !== '' && x != null)) };
+}
+function datalist(id, values) { return h('datalist', { id }, [...new Set(values.filter(Boolean))].map(v => h('option', { value: v }))); }
+
+function openEditor(src, genreHint) {
+  const isNew = !src || !!src._new || !tickets.some(t => t.id === src.id);
+  const d = src ? norm(clone(src)) : blank(genreHint || (ui.genre !== 'all' ? ui.genre : 'classical'));
+  delete d._new; delete d._sample;
+  if (!src && genreHint) d.genre = genreHint;
+  const added = [], removed = [];
+  let genreTouched = !isNew;
+  const ov = $('#ov-edit'); ov.textContent = '';
+  const err = h('p', { class: 'err', role: 'alert' });
+  const L = live();
+  const F = {};
+  const fld = (key, label, attrs, cls) => {
+    const tag = attrs && attrs.tag === 'textarea' ? 'textarea' : 'input';
+    const a = Object.assign({ id: 'e-' + key, value: d[key] == null ? '' : String(d[key]) }, attrs || {}); delete a.tag;
+    F[key] = h(tag, a);
+    F[key].addEventListener('input', () => F[key].parentNode.classList.remove('auto'));
+    return h('div', { class: 'fld' + (cls ? ' ' + cls : '') }, h('label', { for: 'e-' + key, id: 'l-' + key }, label), F[key]);
+  };
+  const sec = (ko, en, note, ...kids) => h('section', { class: 'e-sec' }, h('h2', null, ko, h('span', { class: 'en' }, en), note ? h('small', null, note) : null), kids);
+
+  // 장르
+  const gpick = h('div', { class: 'gpick', role: 'group', 'aria-label': '카테고리' });
+  const drawG = () => { gpick.textContent = ''; GKEYS.forEach(k => gpick.append(h('button', { type: 'button', style: gv(k), 'aria-pressed': String(d.genre === k), onclick: () => { d.genre = k; genreTouched = true; drawG(); applyGenre(); } }, G[k].name))); };
+
+  // 자동 인식
+  const autoSt = h('p', { class: 'auto-st', 'aria-live': 'polite' });
+  const rawBox = h('details', { hidden: true }, h('summary', null, '읽은 글자 전체 보기'), h('pre'));
+  const paste = h('textarea', { placeholder: '예매 확인 문자나 메일 내용을 붙여 넣으세요.\n예) [NOL 티켓] 말러 교향곡 5번 / 2026.11.20(금) 19:30 / 롯데콘서트홀 / R석 1층 B구역 12열 8번 / 90,000원', hidden: true, 'aria-label': '예매 내용 붙여넣기' });
+  const pasteGo = h('button', { type: 'button', class: 'btn solid', hidden: true, onclick: () => runParse(paste.value, '붙여 넣은 내용') }, '이 내용으로 채우기');
+  async function ocrFromBlob(blob) {
+    try { const txt = await ocr(blob, m => { autoSt.textContent = m; }); rawBox.hidden = false; rawBox.querySelector('pre').textContent = txt.trim() || '(읽은 글자 없음)'; runParse(txt, '티켓 사진'); }
+    catch { autoSt.textContent = '글자 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인하거나, 사진 앱에서 글자를 길게 눌러 복사한 뒤 붙여 넣어 주세요.'; }
+  }
+  const photoIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': '티켓 사진 고르기' });
+  photoIn.addEventListener('change', async () => {
+    const f = photoIn.files && photoIn.files[0]; photoIn.value = ''; if (!f) return;
+    autoSt.textContent = '사진을 준비하는 중…';
+    try {
+      const big = await shrink(f, 2000, 0.9);
+      await addImages('ticket', [f]);
+      await ocrFromBlob(big.blob);
+    } catch { autoSt.textContent = '이 사진을 열 수 없어요. 다른 형식(JPG, PNG)으로 다시 시도해 주세요.'; }
+  });
+  function runParse(text, from) {
+    const p = parseTicket(text), done = [];
+    const names = { title: G[d.genre].title, date: '날짜', time: '시간', venue: G[d.genre].venue, seat: G[d.genre].seat, price: '가격', vendor: '예매처' };
+    if (p.genre && !genreTouched) { d.genre = p.genre; drawG(); applyGenre(); done.push('카테고리'); }
+    for (const k of ['title', 'date', 'time', 'venue', 'seat', 'price', 'vendor']) {
+      if (p[k] == null || p[k] === '') continue;
+      const el = F[k]; const empty = !el.value || (k === 'date' && isNew && el.value === todayStr());
+      if (!empty && !el.parentNode.classList.contains('auto')) continue;
+      el.value = String(p[k]); el.parentNode.classList.add('auto'); done.push(names[k]);
+    }
+    autoSt.textContent = done.length ? `${from}에서 ${done.join(', ')}을(를) 채웠어요. 금색 칸을 확인해 주세요.` : `${from}에서 채울 정보를 찾지 못했어요. 아래 칸에 직접 적어 주세요.`;
+  }
+  const autoCard = h('div', { class: 'auto-card' },
+    h('h2', null, '자동으로 채우기'),
+    h('p', null, '티켓 사진을 고르거나 예매 문자를 붙여 넣으면 날짜, 시간, 공연장, 좌석, 가격, 예매처를 찾아 채워요.'),
+    h('div', { class: 'auto-btns' },
+      h('label', { class: 'btn solid' }, '티켓 사진으로 채우기', photoIn),
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => { paste.hidden = !paste.hidden; pasteGo.hidden = paste.hidden; if (!paste.hidden) paste.focus(); } }, '예매 문자·메일 붙여넣기')),
+    paste, h('div', { style: 'margin-top:8px' }, pasteGo), autoSt, rawBox);
+
+  // 기본 정보
+  const basic = h('div', { class: 'fgrid c3' },
+    fld('title', '공연명 *', { autocomplete: 'off', placeholder: '' }, 'full'),
+    fld('date', '관람 날짜 *', { type: 'date' }),
+    fld('time', '시작 시간', { type: 'time' }),
+    fld('venue', '공연장', { autocomplete: 'off', list: 'dl-venue' }),
+    fld('seat', '좌석', { autocomplete: 'off' }),
+    fld('price', '티켓 가격 (원)', { type: 'text', inputmode: 'numeric', placeholder: '예: 90000' }),
+    fld('vendor', '예매처', { autocomplete: 'off', list: 'dl-vendor', placeholder: 'NOL 티켓, 예스24…' }));
+
+  // 장르별
+  const C = d.classical, S = d.stage, E = d.exhibit;
+  const piecesEd = rowsEditor(C.pieces, { cols: [{ k: 'composer', ph: '작곡가', list: 'dl-composer', w: 'minmax(0,.8fr)' }, { k: 'title', ph: '곡명' }], area: { k: 'notes', ph: '악장별 메모 (예: 2악장 — 호른 솔로가 좋았다)' }, add: '곡 추가' });
+  const castEd = rowsEditor(S.cast, { cols: [{ k: 'role', ph: '배역', list: 'dl-role', w: 'minmax(0,.8fr)' }, { k: 'actor', ph: '배우', list: 'dl-actor' }], add: '배우 추가' });
+  const worksEd = rowsEditor(E.works, { cols: [{ k: 'title', ph: '작품명' }], area: { k: 'notes', ph: '도슨트 메모 · 느낀 점' }, add: '작품 추가' });
+  const goodsEd = rowsEditor(E.goods, { cols: [{ k: 'item', ph: '품목 (도록, 엽서…)' }, { k: 'price', ph: '가격', num: true, w: 'minmax(0,.6fr)' }], add: '굿즈 추가' });
+  const cIn = {};
+  const sub = (obj, key, label, ph, tag) => { cIn[key] = h(tag || 'input', { id: 'e-' + key, value: obj[key] || '', placeholder: ph || '', autocomplete: 'off' }); return h('div', { class: 'fld' + (tag ? ' full' : '') }, h('label', { for: 'e-' + key }, label), cIn[key]); };
+  const secClassical = sec('클래식', 'Classical', null,
+    h('div', { class: 'fgrid c3' }, sub(C, 'conductor', '지휘자'), sub(C, 'soloist', '협연자', '예: 이름 (피아노)'), sub(C, 'orchestra', '오케스트라 · 앙상블')),
+    h('div', { class: 'fld', style: 'margin-top:16px' }, h('span', { class: 'lab' }, '프로그램 · 악장별 메모'), piecesEd.el),
+    h('div', { class: 'fgrid', style: 'margin-top:16px' }, sub(C, 'encore', '앙코르곡', '예: 쇼팽 — 녹턴 20번', 'textarea')));
+  const visitNote = h('small');
+  const secStage = sec('캐스팅 보드', 'Casting', visitNote,
+    h('div', { class: 'fld' }, h('span', { class: 'lab' }, '배역 · 배우'), castEd.el),
+    h('div', { class: 'fgrid', style: 'margin-top:16px' }, sub(S, 'notes', '넘버 · 대사 메모', '예: 1막 피날레, 기억에 남는 대사', 'textarea')));
+  const secExhibit = sec('전시', 'Exhibition', null,
+    h('div', { class: 'fgrid' }, sub(E, 'artists', '큐레이터 · 주요 작가', '', 'textarea')),
+    h('div', { class: 'fld', style: 'margin-top:16px' }, h('span', { class: 'lab' }, '인상 깊었던 작품 · 도슨트 메모'), worksEd.el),
+    h('div', { class: 'fld', style: 'margin-top:16px' }, h('span', { class: 'lab' }, '굿즈 구매 내역'), goodsEd.el));
+
+  // 미디어
+  const slotsBox = h('div');
+  const slotEls = {};
+  async function addImages(key, files) {
+    for (const f of files) {
+      try { const r = await shrink(f, 1400, 0.82); const id = uid(); await IDB.put(id, r.blob); d.media[key].push({ id, w: r.w, h: r.h }); added.push(id); }
+      catch { toast('사진 하나를 열지 못했어요.'); }
+    }
+    drawSlot(key);
+  }
+  function drawSlot(key) {
+    const [, ko, hint] = SLOTS.find(s => s[0] === key);
+    const box = slotEls[key] || (slotEls[key] = h('div', { class: 'mslot' }));
+    box.textContent = '';
+    const inp = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': ko + ' 사진 추가' });
+    inp.addEventListener('change', () => { const fs = [...(inp.files || [])]; inp.value = ''; if (fs.length) addImages(key, fs); });
+    box.append(h('span', { class: 'lab' }, key === 'photos' && d.genre === 'exhibit' ? '포토존 · 전시 사진' : ko, h('small', null, hint)),
+      h('div', { class: 'thumbs' }, d.media[key].map(r => h('div', { class: 'th' }, imgEl(r, ko),
+        h('button', { type: 'button', class: 'x', 'aria-label': '사진 빼기', onclick: () => { d.media[key] = d.media[key].filter(x => x !== r); if (r.path) d.trash.push({ path: r.path, sha: r.sha }); removed.push(r.id); if (d.cover === r.id) d.cover = ''; drawSlot(key); } }, '×'),
+        h('button', { type: 'button', class: 'st' + (coverOf(d) === r ? ' on' : ''), onclick: () => { d.cover = r.id; SLOTS.forEach(s => drawSlot(s[0])); } }, coverOf(d) === r ? '★ 표지' : '표지로'),
+        key === 'ticket' ? h('button', { type: 'button', class: 'rd', onclick: async () => { const b = await IDB.get(r.id); if (b) { autoCard.scrollIntoView({ behavior: 'smooth', block: 'start' }); ocrFromBlob(b); } } }, '읽기') : null)),
+        h('label', { class: 'addimg' }, h('span', { style: 'font-size:22px;line-height:1' }, '＋'), '사진 추가', inp)));
+  }
+  SLOTS.forEach(s => { drawSlot(s[0]); slotsBox.append(slotEls[s[0]]); });
+
+  // 감상
+  const rate = h('div', { class: 'rate', role: 'group', 'aria-label': '별점' });
+  const drawRate = () => { rate.textContent = ''; for (let i = 1; i <= 5; i++) rate.append(h('button', { type: 'button', class: i <= d.rating ? 'on' : '', 'aria-label': i + '점', 'aria-pressed': String(i === d.rating), onclick: () => { d.rating = d.rating === i ? 0 : i; drawRate(); } }, '★')); };
+  const revis = h('div', { class: 'seg thin', role: 'group', 'aria-label': '재관람 의사' });
+  const drawRev = () => { revis.textContent = ''; Object.entries(REVISIT).forEach(([k, l]) => revis.append(h('button', { type: 'button', 'aria-pressed': String(d.revisit === k), onclick: () => { d.revisit = d.revisit === k ? '' : k; drawRev(); } }, l))); };
+  drawRate(); drawRev();
+  const feel = h('div', { class: 'fgrid' },
+    h('div', { class: 'fld' }, h('span', { class: 'lab' }, '별점'), rate),
+    h('div', { class: 'fld' }, h('span', { class: 'lab' }, '재관람 의사'), h('div', { style: 'overflow-x:auto' }, revis)),
+    fld('oneLine', '한줄평', { autocomplete: 'off', placeholder: '그날을 한 문장으로' }, 'full'),
+    fld('review', '상세 리뷰', { tag: 'textarea', placeholder: '무엇이 마음에 남았나요? 빈 줄로 문단을 나눌 수 있어요.' }, 'full'));
+
+  function applyGenre() {
+    const g = G[d.genre];
+    $('#l-title').textContent = g.title + ' *';
+    $('#l-venue').textContent = g.venue;
+    $('#l-seat').textContent = g.seat;
+    $('#l-date').textContent = (d.genre === 'exhibit' ? '관람 날짜' : '관람 날짜') + ' *';
+    $('#l-time').textContent = d.genre === 'exhibit' ? '입장 시간' : '시작 시간';
+    F.title.placeholder = { classical: '예: 말러 교향곡 5번', musical: '예: 레 미제라블', play: '예: 고도를 기다리며', exhibit: '예: 근대 회화 특별전', etc: '예: 영화제, 페스티벌' }[d.genre];
+    F.seat.placeholder = d.genre === 'exhibit' ? '예: 오전 11시 회차, 성인 1매' : '예: R석 1층 B구역 12열 8번';
+    secClassical.hidden = d.genre !== 'classical';
+    secStage.hidden = !(d.genre === 'musical' || d.genre === 'play');
+    secExhibit.hidden = d.genre !== 'exhibit';
+    secStage.querySelector('h2').firstChild.textContent = d.genre === 'musical' ? '캐스팅 보드 · 넘버' : '캐스팅 보드 · 대사';
+    if (slotEls.photos) drawSlot('photos');
+    updateVisit();
+  }
+  function updateVisit() {
+    if (!(d.genre === 'musical' || d.genre === 'play')) return;
+    const k = normTitle(F.title.value);
+    if (!k) { visitNote.textContent = ''; return; }
+    const same = L.filter(t => t.id !== d.id && (t.genre === 'musical' || t.genre === 'play') && normTitle(t.title) === k);
+    const me = Object.assign({}, d, { date: F.date.value || d.date, time: F.time.value });
+    const n = same.filter(t => when(t) <= when(me)).length + 1;
+    visitNote.textContent = `이번이 ${visitLabel(n)} (이 작품 ${same.length + 1}회째 기록)`;
+  }
+
+  const save = h('button', { class: 'btn burg', type: 'button' }, '저장');
+  const cancel = async () => { for (const id of added) await IDB.del(id); closeOv('#ov-edit'); };
+  ov.setAttribute('style', '');
+  ov.append(bar(h('button', { class: 'btn ghost', type: 'button', onclick: cancel }, '취소'), isNew ? '새 기록' : '기록 편집', save));
+  ov.append(h('form', { class: 'ov-body', novalidate: true, onsubmit: e => { e.preventDefault(); doSave(); } },
+    isNew ? autoCard : null,
+    sec('카테고리', 'Category', null, gpick),
+    sec('기본 정보', 'The Evening', '* 필수', basic),
+    secClassical, secStage, secExhibit,
+    sec('사진', 'Pictures', '표지로 고른 사진이 앨범에 크게 쓰여요', slotsBox),
+    sec('감상', 'Notes', null, feel),
+    err,
+    h('button', { class: 'btn burg', type: 'submit', style: 'width:100%;padding:14px;margin-top:20px;font-size:16px' }, '티켓북에 저장'),
+    datalist('dl-venue', L.map(t => t.venue).concat(VENUES.slice(0, 30))),
+    datalist('dl-vendor', VENDORS.concat(L.map(t => t.vendor))),
+    datalist('dl-actor', L.flatMap(t => t.stage.cast.map(c => c.actor))),
+    datalist('dl-role', L.flatMap(t => t.stage.cast.map(c => c.role))),
+    datalist('dl-composer', L.flatMap(t => t.classical.pieces.map(p => p.composer)).concat(['베토벤', '모차르트', '브람스', '말러', '차이콥스키', '쇼팽', '라흐마니노프', '바흐', '슈베르트', '드보르자크', '시벨리우스', '쇼스타코비치', '라벨', '드뷔시', '브루크너']))));
+  save.addEventListener('click', doSave);
+  F.title.addEventListener('input', updateVisit); F.date.addEventListener('change', updateVisit);
+  drawG(); applyGenre();
+
+  async function doSave() {
+    const title = F.title.value.trim();
+    if (!title) { err.textContent = G[d.genre].title + '을 적어 주세요.'; F.title.focus(); return; }
+    if (!dparts(F.date.value)) { err.textContent = '관람 날짜를 골라 주세요.'; F.date.focus(); return; }
+    const priceRaw = F.price.value.replace(/[^\d]/g, '');
+    Object.assign(d, { title, date: F.date.value, time: F.time.value, venue: F.venue.value.trim(), seat: F.seat.value.trim(), price: priceRaw ? Number(priceRaw) : '', vendor: F.vendor.value.trim(), oneLine: F.oneLine.value.trim(), review: F.review.value.trim() });
+    d.classical = { conductor: cIn.conductor.value.trim(), soloist: cIn.soloist.value.trim(), orchestra: cIn.orchestra.value.trim(), pieces: piecesEd.get(), encore: cIn.encore.value.trim() };
+    d.stage = { cast: castEd.get(), notes: cIn.notes.value.trim() };
+    d.exhibit = { artists: cIn.artists.value.trim(), works: worksEd.get(), goods: goodsEd.get() };
+    if (d.cover && !refsOf(d).some(r => r.id === d.cover)) d.cover = '';
+    d.updatedAt = Date.now();
+    for (const id of removed) await IDB.del(id);
+    const i = tickets.findIndex(t => t.id === d.id);
+    if (i >= 0) tickets[i] = d; else tickets.push(d);
+    persist(); closeOv('#ov-edit'); render(); scheduleSync(); toast('티켓북에 끼워 두었어요.');
+    openDetail(d.id);
+  }
+  openOv('#ov-edit');
+  if (!isNew) F.title.blur();
+}
+
+/* ───────── 설정 ───────── */
+function openSettings() {
+  const ov = $('#ov-settings'); ov.textContent = '';
+  const owner = h('input', { id: 's-owner', value: cfg.owner, placeholder: '예: orgio98', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const repo = h('input', { id: 's-repo', value: cfg.repo, placeholder: 'ticketbook-data', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const token = h('input', { id: 's-token', type: 'password', value: cfg.token, placeholder: 'github_pat_…', autocomplete: 'off' });
+  const st = h('p', { class: 'st-line', id: 'set-status' }, syncText($('#sync-state').title));
+  const connect = async () => {
+    cfg.owner = owner.value.trim(); cfg.repo = repo.value.trim() || 'ticketbook-data'; cfg.token = token.value.trim(); saveCfg();
+    if (!cfg.owner || !cfg.token) { st.textContent = 'GitHub 아이디와 토큰을 모두 넣어 주세요.'; return; }
+    st.textContent = '연결하는 중…';
+    try { await gh(`/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`); } catch (e) { setSync('error', errMsg(e)); return; }
+    await sync(true);
+  };
+  const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files && fileIn.files[0]; fileIn.value = ''; if (!f) return;
+    try { const j = JSON.parse(await f.text()); const list = (j.tickets || []).map(norm); tickets = merge(tickets, list); persist(); render(); scheduleSync(300); toast(`${list.length}편을 불러왔어요.`); }
+    catch { toast('티켓북 백업 파일이 아니에요.'); }
+  });
+  const exportJSON = () => {
+    try {
+      const blob = new Blob([serialize(tickets)], { type: 'application/json' });
+      const a = h('a', { href: URL.createObjectURL(blob), download: `ticketbook-${todayStr()}.json` }); document.body.append(a); a.click(); a.remove();
+    } catch { toast('이 화면에서는 내려받을 수 없어요.'); }
+  };
+  ov.append(bar(h('button', { class: 'btn ghost', type: 'button', onclick: () => closeOv('#ov-settings') }, '닫기'), '설정', null));
+  ov.append(h('div', { class: 'ov-body' },
+    h('section', { class: 'e-sec', style: 'margin-top:0' }, h('h2', null, 'GitHub 동기화', h('span', { class: 'en' }, 'Sync')),
+      h('div', { class: 'set' },
+        h('p', null, '기록과 사진을 비공개 저장소에 저장해서 아이폰과 아이패드가 같은 티켓북을 봅니다. 두 기기에 같은 정보를 넣어 주세요.'),
+        st,
+        h('div', { class: 'fgrid' },
+          h('div', { class: 'fld' }, h('label', { for: 's-owner' }, 'GitHub 아이디'), owner),
+          h('div', { class: 'fld' }, h('label', { for: 's-repo' }, '데이터 저장소 (비공개)'), repo),
+          h('div', { class: 'fld full' }, h('label', { for: 's-token' }, '토큰'), token)),
+        h('div', { class: 'btnrow' },
+          h('button', { class: 'btn burg', type: 'button', onclick: connect }, '연결하고 동기화'),
+          h('button', { class: 'btn', type: 'button', onclick: () => sync(true) }, '지금 동기화'),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => { cfg.token = ''; saveCfg(); token.value = ''; setSync('local'); toast('이 기기에서 토큰을 지웠어요.'); } }, '연결 끊기')),
+        h('p', { style: 'font-weight:600;margin-top:8px' }, '토큰 만드는 법'),
+        h('ol', null,
+          h('li', null, 'GitHub에서 비공개 저장소 ', h('code', null, 'ticketbook-data'), '를 만듭니다.'),
+          h('li', null, 'Settings → Developer settings → Fine-grained tokens → Generate new token'),
+          h('li', null, 'Repository access: Only select repositories → ', h('code', null, 'ticketbook-data')),
+          h('li', null, 'Permissions → Contents: Read and write'),
+          h('li', null, '만들어진 토큰을 위 칸에 붙여 넣습니다. 토큰은 이 기기에만 저장돼요.')))),
+    h('section', { class: 'e-sec' }, h('h2', null, '백업', h('span', { class: 'en' }, 'Backup')),
+      h('div', { class: 'set' },
+        h('p', null, '기록 전체를 JSON 파일로 내려받거나, 백업 파일을 불러와 합칠 수 있어요. 사진은 저장소에 그대로 남아 있어요.'),
+        h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', onclick: exportJSON }, 'JSON으로 내보내기'), h('button', { class: 'btn ghost', type: 'button', onclick: () => fileIn.click() }, 'JSON 불러오기'), fileIn))),
+    h('section', { class: 'e-sec' }, h('h2', null, '홈 화면에 추가', h('span', { class: 'en' }, 'Install')),
+      h('div', { class: 'set' }, h('p', null, '사파리에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 열려요.')))));
+  openOv('#ov-settings');
+}
+
+/* ───────── 연결 ───────── */
+$('#view-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.view = b.dataset.v; lsSet(KEY.ui, { view: ui.view }); render(); });
+$('#status-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.status = b.dataset.s; render(); });
+$('#f-year').addEventListener('change', e => { ui.year = e.target.value; render(); });
+$('#f-venue').addEventListener('change', e => { ui.venue = e.target.value; render(); });
+$('#f-rating').addEventListener('change', e => { ui.rating = e.target.value; render(); });
+let qT = null; $('#f-q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { ui.q = e.target.value; renderFilters(); renderContent(); }, 160); });
+$('#f-reset').addEventListener('click', resetFilters);
+$('#fab').addEventListener('click', () => openEditor(null));
+$('#sample-add').addEventListener('click', () => openEditor(null));
+$('#btn-settings').addEventListener('click', openSettings);
+$('#sync-state').addEventListener('click', () => { if (cfg.token && cfg.owner) sync(true); else openSettings(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.querySelector('.lb')) return;
+  if (!$('#ov-edit').hidden) return;
+  if (!$('#ov-settings').hidden) closeOv('#ov-settings'); else if (!$('#ov-detail').hidden) { detailId = null; closeOv('#ov-detail'); }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
+window.addEventListener('online', () => scheduleSync(300));
+window.TB_parse = parseTicket;
+
+render();
+if (cfg.token && cfg.owner) { setSync(cfg.lastSync ? 'ok' : 'local'); sync(false); } else setSync('local');
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
