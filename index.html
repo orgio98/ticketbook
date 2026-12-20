@@ -434,6 +434,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .kres-i img,.kres-i .ph{width:52px;height:70px;object-fit:cover;background:var(--paper2);display:block}
 .kres-i b{display:block;font:700 15px/1.4 var(--serif)}
 .kres-i small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.kres-i.off{opacity:.7;border-style:dashed}
+.kres-i .offtag{color:#a3262f;font-weight:600}
 .kc-h{margin:0 0 8px;font-size:13px;color:var(--bronze)}
 .kpanel{margin:0 0 16px;padding:12px;background:var(--card);border:1px dashed var(--bronze)}
 .kchips{display:flex;flex-wrap:wrap;gap:6px}
@@ -456,7 +458,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (() => {
 'use strict';
-const APP_VERSION = '2026-12-12 p';
+const APP_VERSION = '2026-12-20 a';
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 
 /* ───────── 기본 도구 ───────── */
@@ -1401,8 +1403,9 @@ async function findShows(title, date, venue, genre) {
         scored.push([c, score(c)]);
       }
     }
-    const inDate = scored.filter(([, sc]) => sc.dOK);
-    (inDate.length ? inDate : scored).sort((a, b) => b[1].total - a[1].total).slice(0, 12).forEach(([c]) => out.set(c.id, c));
+    const near = c => { if (!date || !c.from) return false; const d0 = new Date(date), a = new Date(c.from), b = new Date(c.to || c.from); return Math.min(Math.abs(d0 - a), Math.abs(d0 - b)) <= 3 * 864e5; };
+    const inDate = scored.filter(([c, sc]) => sc.dOK || (sc.ts >= 3 && near(c)));
+    (inDate.length ? inDate : scored).sort((a, b) => b[1].total - a[1].total).slice(0, 12).forEach(([c, sc]) => out.set(c.id, Object.assign({}, c, { _off: !!date && !sc.dOK })));
   }
   let kopisErrSeen = null;
   if (cfg.kopis && out.size < 3) {
@@ -1668,13 +1671,15 @@ function openEditor(src, genreHint) {
     try {
       const list = await findShows(title, date, venue, d.genre);
       if (!list.length) { kopisSt.textContent = '찾지 못했어요. 공연명을 핵심 단어만 짧게 적거나(예: 베토벤), 날짜와 공연장만 넣고 다시 찾아보세요. 지난 공연은 2023년 이후 서울·경기의 뮤지컬·연극·클래식이 모여 있어요.'; return; }
-      kopisSt.textContent = `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
-      list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i', onclick: () => kopisPick(c) },
+      const offAll = list.every(c => c._off);
+      kopisSt.textContent = offAll ? `관람일(${date})에 맞는 공연을 찾지 못했어요. 아직 KOPIS에 등록되지 않은 공연일 수 있어요. 아래는 이름이 비슷한 다른 날짜 공연이니, 고르면 엉뚱한 출연진·프로그램이 들어갈 수 있어요.` : `${list.length}개를 찾았어요. 본 공연을 눌러 주세요.`;
+      list.slice(0, 12).forEach(c => kopisList.append(h('button', { type: 'button', class: 'kres-i' + (c._off ? ' off' : ''), onclick: () => kopisPick(c) },
         c.poster ? h('img', { src: posterURL(c.poster), alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
-        h('span', null, h('b', null, c.title), h('small', null, [venueName(c.venue), c.from === c.to ? c.from : `${c.from} ~ ${c.to}`, c.genre].filter(Boolean).join(' · '))))));
+        h('span', null, h('b', null, c.title), h('small', null, [venueName(c.venue), c.from === c.to ? c.from : `${c.from} ~ ${c.to}`, c.genre].filter(Boolean).join(' · ')), c._off ? h('small', { class: 'offtag' }, '관람일과 날짜가 달라요') : null))));
     } catch (e) { kopisSt.textContent = e.nodata ? '내 공연 데이터(musical-scheduler, classic-performance-schedule)를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' : kopisErr(e); }
   }
   async function kopisPick(c) {
+    if (c._off && !c._confirmed) { c._confirmed = true; kopisSt.textContent = `"${c.title}"은(는) ${c.from}${c.to !== c.from ? '~' + c.to : ''} 공연이라 관람일과 달라요. 그래도 쓰려면 한 번 더 눌러 주세요.`; return; }
     kopisList.textContent = ''; kopisSt.textContent = '상세 정보를 불러오는 중…';
     try { await applyKopis(c.src === 'mine' ? c : await kopisDetail(c.id)); } catch (e) { kopisSt.textContent = kopisErr(e); }
   }
